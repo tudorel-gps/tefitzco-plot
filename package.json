@@ -1,0 +1,35 @@
+{
+  "name": "tool-template",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Starting point for a Tefitzco tool: Vite, TypeScript, Vitest, English/Romanian, light/dark mode.",
+  "license": "MIT",
+  "homepage": "https://github.com/tudorel-gps/tool-template",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tudorel-gps/tool-template.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tudorel-gps/tool-template/issues"
+  },
+  "author": "Tefitzco <contact@tefitzco.com>",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/licenses.mjs && tsc --noEmit && vite build",
+    "licenses": "node scripts/licenses.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "oxlint --max-warnings 0 ."
+  },
+  "devDependencies": {
+    "oxlint": "^1.97.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

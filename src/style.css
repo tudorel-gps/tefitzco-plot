@@ -1,0 +1,89 @@
+/* Light by default; dark when the system asks for it (unless Light was
+   chosen), or when Dark was chosen. Same colours as the other Tefitzco tools. */
+:root {
+  --bg: #f7f7f4;
+  --paper: #ffffff;
+  --ink: #1d2329;
+  --muted: #5b636d;
+  --rule: #dfe0dc;
+  --accent: #1f5f8b;
+  --focus: #1f5f8b;
+  --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #16191c;
+    --paper: #1e2226;
+    --ink: #e6e8ea;
+    --muted: #9aa3ad;
+    --rule: #30363c;
+    --accent: #7db7e0;
+    --focus: #7db7e0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+  --bg: #16191c;
+  --paper: #1e2226;
+  --ink: #e6e8ea;
+  --muted: #9aa3ad;
+  --rule: #30363c;
+  --accent: #7db7e0;
+  --focus: #7db7e0;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.skip {
+  position: absolute;
+  left: 0.5rem;
+  top: -3rem;
+  z-index: 10;
+  background: var(--paper);
+  color: var(--accent);
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--focus);
+  border-radius: 4px;
+}
+.skip:focus { top: 0.5rem; }
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.6rem 1.25rem;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+.brand { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+.bar h1 { font-size: 1.15rem; margin: 0; color: var(--accent); }
+.tagline { color: var(--muted); font-size: 0.85rem; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; font-size: 0.9rem; }
+.toolbar label { display: flex; gap: 0.4rem; align-items: center; color: var(--muted); }
+.toolbar select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.3rem 0.6rem;
+}
+
+main { max-width: 76rem; margin: 1.25rem auto; padding: 0 1rem; }
+main:focus { outline: none; }
+
+.foot { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 1rem 1rem 2rem; }
+.foot p { margin: 0.3rem 0; }
+
+@media print {
+  .bar, .foot, .skip { display: none !important; }
+  body { background: #fff; color: #000; }
+}

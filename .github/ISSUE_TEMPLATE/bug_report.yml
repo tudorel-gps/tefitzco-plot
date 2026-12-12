@@ -1,0 +1,47 @@
+name: Bug report
+description: Something does not work (not a wrong calculation result; there is a separate template for that).
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did and what went wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps. Include the exact input (as text) if it matters.
+      placeholder: |
+        1. Open the page
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      placeholder: "Safari 18 on macOS 15"
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Interface language
+      options:
+        - English
+        - Română
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, messages in the browser console, etc.

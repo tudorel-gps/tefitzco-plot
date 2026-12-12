@@ -1,0 +1,56 @@
+name: Calculation gives a wrong result
+description: The tool computes, converts or displays a value that is not correct.
+title: "[Wrong result] "
+labels: ["bug", "calculation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! A wrong result is the most important kind of bug. Please give enough detail
+        for someone else to reproduce it and check the correct value.
+  - type: textarea
+    id: input
+    attributes:
+      label: Input
+      description: The exact input, copied as text (not a screenshot), with nothing that is not needed. An exported file or share link also works.
+      placeholder: |
+        R = 4.7 kΩ
+        C = 47 µF
+        tau = R * C
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What the app shows
+      description: The result as displayed, with its unit.
+      placeholder: "tau = ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected value
+      description: The value you expected, with its unit and the precision you expect.
+      placeholder: "tau = 220.9 ms"
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source of the expected value
+      description: How you know the expected value is right. Show your hand calculation step by step, or cite a textbook (title, edition, page), a datasheet or another tool.
+      placeholder: "4.7 × 10³ Ω × 47 × 10⁻⁶ F = 0.2209 s (hand calculation)"
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: Settings
+      description: Any settings you changed (precision, notation, units...).
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      placeholder: "Firefox 133 on Windows 11"

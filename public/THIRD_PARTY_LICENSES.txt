@@ -1,0 +1,7 @@
+Third-party software in this website
+====================================
+
+The website includes the following open-source libraries. Their licenses
+and notices are reproduced below as their terms require.
+
+No third-party libraries are included at the moment.

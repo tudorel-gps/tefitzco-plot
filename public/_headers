@@ -1,0 +1,9 @@
+# Security headers for Cloudflare Pages (other hosts ignore this file).
+# Everything is served from the site itself: no CDNs, no analytics, no external fonts.
+# If a library needs inline styles (KaTeX does), add 'unsafe-inline' to style-src.
+# img-src data: blob: allows generated images (exports, the favicon).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
