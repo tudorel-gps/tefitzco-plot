@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { figureXRange, padRange, panelYRange, xAtPixel, yDataRange, type Panel, type Series } from '../src/plot/chart';
+import { figureXRange, padRange, panelYRange, pixelMapper, xAtPixel, yDataRange, type Panel, type Series } from '../src/plot/chart';
 
 const series = (x: number[], y: number[], start = 0, end = x.length): Series => ({ label: 's', color: '#000', x, y, start, end });
 
@@ -39,10 +39,17 @@ describe('axis ranges', () => {
   });
 
   it('pixel to data, linear and log', () => {
-    const lin = { left: 50, plotWidth: 500, xRange: [0, 10] as [number, number], xLog: false, panels: [] };
+    const lin = { left: 50, plotWidth: 500, xRange: [0, 10] as [number, number], xLog: false, panels: [], cursorPx: [] };
     expect(xAtPixel(lin, 50)).toBe(0);
     expect(xAtPixel(lin, 300)).toBe(5);
     const log = { ...lin, xRange: [1, 1e4] as [number, number], xLog: true };
     expect(xAtPixel(log, 300)).toBeCloseTo(100, 9); // halfway through 4 decades
+  });
+
+  it('data to pixel in a panel (the inverse of xAtPixel on x)', () => {
+    const L = { left: 50, plotWidth: 500, xRange: [0, 10] as [number, number], xLog: false, cursorPx: [], panels: [{ top: 20, height: 200, yRange: [0, 100] as [number, number], yLog: false }] };
+    expect(pixelMapper(L, 0)(5, 50)).toEqual([300, 120]);
+    expect(pixelMapper(L, 0)(0, 100)).toEqual([50, 20]);
+    expect(xAtPixel(L, pixelMapper(L, 0)(7.5, 0)[0])).toBeCloseTo(7.5, 12);
   });
 });

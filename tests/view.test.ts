@@ -23,6 +23,7 @@ import {
   setXVar,
   yAxisOf,
   readout,
+  bodeSummary,
 } from '../src/ui/view';
 
 const buf = (name: string) => {
@@ -294,5 +295,28 @@ describe('cursor readout (full data, interpolated)', () => {
     expect(r.rows.map((x) => x.label)).toEqual(['x: V(in)', 'V(out)']);
     expect(r.rows[0].a).toBeCloseTo(0.3, 6);
     expect(r.rows[1].a).toBeCloseTo(0.2, 3);
+  });
+});
+
+describe('Bode summary', () => {
+  it('one entry per line: −3 dB of the RC (159.155 Hz) and no margins', () => {
+    const d = load('rc_ac.raw');
+    const b = bodeSummary(buildFigure(d, initialState(d), words));
+    expect(b).toHaveLength(1);
+    expect(b[0].label).toBe('V(out)');
+    expect(Math.abs(b[0].cut!.upper! / 159.155 - 1)).toBeLessThan(1e-3);
+    expect(b[0].margins.gainMargin).toBeUndefined();
+  });
+
+  it('loop gain: margins come from the paired phase plot (PM 3.49°, GM 1.74 dB)', () => {
+    const d = load('loop3.raw');
+    const b = bodeSummary(buildFigure(d, initialState(d), words));
+    expect(b[0].margins.phaseMargin!).toBeCloseTo(3.486, 1);
+    expect(b[0].margins.gainMargin!).toBeCloseTo(1.742, 2);
+  });
+
+  it('not a Bode plot: nothing', () => {
+    const d = load('rc_tran.raw');
+    expect(bodeSummary(buildFigure(d, initialState(d), words))).toEqual([]);
   });
 });

@@ -31,9 +31,13 @@ purpose: no fits of measurements (lab tool), no calculations with units
   accepted), drag-to-zoom on the shared x axis, double-click / "Show
   everything" to reset, automatic y fitted to the visible part, log on x
   and y, grid and minor grid on/off, tick marks when the grid is off.
-- **Stage 5** (next, waiting for the owner's go-ahead): two cursors with
-  x, y, Δx, Δy, 1/Δx; −3 dB point and gain/phase margins on Bode plots.
-- Later stages, in the order of the specification: two cursors and −3 dB / margins, measurements panel,
+- **Stage 5** (done): cursors A and B (click, drag the line, or type the
+  position), values of every line at A and B and B − A, 1/|Δt| for time;
+  on Bode plots the −3 dB point(s) and, for a loop gain, phase and gain
+  margins.
+- **Stage 6** (next, waiting for the owner's go-ahead): measurements panel
+  (min, max, p-p, mean, RMS, frequency) over the visible range.
+- Later stages, in the order of the specification: measurements panel,
   .step colours and legend, report styling, exports (SVG, PNG 2x/4x,
   PDF-friendly SVG, clipboard, CSV of the visible data), min/max decimation
   for 1M+ points, the LTspice waveform-viewer text export.
@@ -129,6 +133,22 @@ npm run preview
 - **Log axes** are refused for dB and degrees and for data with no
   positive value; points ≤ 0 are skipped (the line is lifted). With fewer
   than three decades, ticks are 1-2-5.
+- **Cursors sit on the sweep variable** (time, frequency, DC source), not
+  on a pixel: values are interpolated on the full data (in log10 f on
+  Bode plots), so they do not depend on zoom or decimation. In X-Y a click
+  snaps to the nearest simulated point of a curve, and the cursor is a
+  marker on each curve (no line). With .step, each run is read at the
+  same time / frequency.
+- **Clicks**: the first click places A, the second B, later clicks move
+  the nearer one; a cursor line can be dragged (within 6 px); a drag
+  elsewhere zooms. Double-click no longer resets the zoom (it would move
+  the cursors); the **Show everything** button does.
+- **−3 dB** is 20·log10(1/√2) = −3.0103 dB below the highest gain of the
+  line, searched on each side of the peak (low-pass, high-pass,
+  band-pass). **Margins**: phase margin = 180° + phase where |T| first
+  falls through 0 dB; gain margin = −|T| where the phase first crosses
+  −180° + k·360°. Computed on the whole simulated range, and labelled
+  "if this is a loop gain": the tool cannot know what the signal is.
 - **The axes table updates in place** instead of being rebuilt, so Tab
   moves on normally while typing (found by testing with the keyboard:
   a rebuild lost the focus).
@@ -155,6 +175,12 @@ npm run preview
   in AC or DC analyses, stepped FastAccess files, `.raw` files over a few
   hundred kB (the largest sample is 0.9 MB), files from LTspice versions
   other than 26.1.1, LTspice for macOS.
+- Stage 5 checked against hand calculations: tests on the real files
+  (RC: fc = 159.155 Hz within 0.1 %; RLC band-pass: f1 = 983.63 Hz,
+  f2 = 2575.18 Hz within 0.1 %; three-pole loop: PM 3.486° and GM
+  1.742 dB, solved from the formula outside the code). In the preview:
+  mouse clicks, a mouse drag of a cursor line, typed positions with the
+  keyboard only, .step runs, X-Y snapping, Romanian.
 - Stage 4 checked in the same preview: mouse drag zoom (y follows:
   3.16 V at 1 ms to 4.32 V at 2 ms), typed range with the keyboard only,
   log y on I(R1) (a straight line), 3 ms zoom on the 1M-point file in
@@ -172,5 +198,5 @@ npm run preview
 
 ## What is next
 
-- Stage 5: two cursors (x, y, Δx, Δy, 1/Δx), the −3 dB point and gain /
-  phase margins on Bode plots.
+- Stage 6: measurements panel (min, max, p-p, mean, RMS, frequency
+  estimate) over the visible range.

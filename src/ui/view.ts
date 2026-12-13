@@ -2,6 +2,7 @@
 // Pure functions: no DOM, tested on the real sample files.
 
 import { PALETTE, type Series } from '../plot/chart';
+import { cutoffs, margins, type CutoffResult, type MarginResult } from '../analysis/bode';
 import { interpAt } from '../analysis/interp';
 import { magDb, unwrapPhaseDeg, type RawData } from '../raw/parse';
 
@@ -340,4 +341,35 @@ export function readout(f: FigureModel, s: ViewState, words: { x: string; magnit
     param: { name: f.paramName, unit: f.paramUnit, a, b, delta, inverse: f.paramUnit === 's' ? 1 / Math.abs(delta) : Number.NaN },
     rows,
   };
+}
+
+export interface BodeLine {
+  label: string;
+  color: string;
+  cut?: CutoffResult;
+  margins: MarginResult;
+}
+
+/**
+ * −3 dB points and stability margins of every line of the Bode plots
+ * (magnitude and phase plots come in pairs with the same lines), computed
+ * on the whole simulated range, not only what is zoomed in.
+ */
+export function bodeSummary(f: FigureModel): BodeLine[] {
+  const out: BodeLine[] = [];
+  f.panels.forEach((p, k) => {
+    if (p.part !== 'mag') return;
+    const phase = f.panels[k + 1];
+    p.series.forEach((sr, i) => {
+      const ph = phase?.series[i];
+      const fr = sr.param ?? sr.x;
+      out.push({
+        label: sr.label,
+        color: sr.color,
+        cut: cutoffs(fr, sr.y, sr.start, sr.end),
+        margins: ph ? margins(fr, sr.y, ph.y, sr.start, sr.end) : {},
+      });
+    });
+  });
+  return out;
 }

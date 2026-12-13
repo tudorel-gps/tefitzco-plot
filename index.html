@@ -71,7 +71,28 @@
             <div id="plot" class="plot" aria-live="polite"></div>
             <div id="zoom-box" class="zoom-box" hidden></div>
           </div>
-          <p class="hint" id="zoom-hint" data-i18n="zoomHint">Drag across a plot to zoom in; double-click it to see everything.</p>
+          <p class="hint" id="zoom-hint" data-i18n="zoomHint">Drag sideways across a plot to zoom in. Click to place cursors A and B; drag a cursor line to move it.</p>
+          <section id="cursor-panel" class="cursors" aria-labelledby="cursors-title" hidden>
+            <h3 id="cursors-title" data-i18n="cursors">Cursors</h3>
+            <div class="cursor-tools">
+              <label>A <input id="cursor-a" type="text" inputmode="decimal" autocomplete="off" /></label>
+              <label>B <input id="cursor-b" type="text" inputmode="decimal" autocomplete="off" /></label>
+              <button type="button" id="place-cursors" data-i18n="placeCursors">Place cursors</button>
+              <button type="button" id="clear-cursors" data-i18n="clearCursors">Remove cursors</button>
+            </div>
+            <div class="table-scroll">
+              <table class="readout" aria-labelledby="cursors-title">
+                <thead id="readout-head"></thead>
+                <tbody id="readout-body"></tbody>
+              </table>
+            </div>
+            <p id="readout-note" class="hint" hidden></p>
+          </section>
+          <section id="bode-results" class="bode-results" aria-labelledby="bode-title" hidden>
+            <h3 id="bode-title" data-i18n="bodeTitle">Read from the Bode plot</h3>
+            <ul id="bode-list"></ul>
+            <p class="hint" data-i18n="bodeNote">The −3 dB points are 3.01 dB below the highest gain. Margins are computed over the whole simulated range and only mean something when the plotted signal is a loop gain.</p>
+          </section>
           <details id="axes-panel" class="axes">
             <summary data-i18n="axes">Axes and grid</summary>
             <table class="axes-table">

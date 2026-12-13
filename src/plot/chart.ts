@@ -2,6 +2,7 @@
 // real <text> elements, so the same SVG serves the screen, printing and
 // (later) the exports.
 
+import { interpAt } from '../analysis/interp';
 import { minMaxDecimate, pixelDedupe, visibleIndexRange } from './decimate';
 import {
   degreeStep,
@@ -60,6 +61,10 @@ export interface FigureOptions {
   description: string;
   /** Text shown when there is nothing to draw. */
   emptyText: string;
+  /** Cursors, as values of the sweep variable (series.param). */
+  cursors?: { label: string; at: number }[];
+  /** Interpolate the sweep variable in log10 (frequency on a Bode plot). */
+  paramLog?: boolean;
 }
 
 /** Where things were drawn: lets the page turn a mouse position into data. */
@@ -69,6 +74,18 @@ export interface FigureLayout {
   xRange: [number, number];
   xLog: boolean;
   panels: { top: number; height: number; yRange: [number, number]; yLog: boolean }[];
+  /** Pixel x of each cursor's line (stacked plots; null in X-Y or when off-screen). */
+  cursorPx: (number | null)[];
+}
+
+/** Pixel position of a data point in panel k of a drawn figure. */
+export function pixelMapper(L: FigureLayout, k: number): (x: number, y: number) => [number, number] {
+  const p = L.panels[k];
+  const lx = (v: number) => (L.xLog ? Math.log10(v) : v);
+  const ly = (v: number) => (p.yLog ? Math.log10(v) : v);
+  const [xa, xb] = L.xRange.map(lx);
+  const [ya, yb] = p.yRange.map(ly);
+  return (x, y) => [L.left + ((lx(x) - xa) / (xb - xa)) * L.plotWidth, p.top + p.height - ((ly(y) - ya) / (yb - ya)) * p.height];
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -240,7 +257,9 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
   if (panels.length === 0) {
     text(labels, o.emptyText, { x: o.width / 2, y: top + ph / 2, 'text-anchor': 'middle', fill: '#666666' });
   }
-  const layout: FigureLayout = { left, plotWidth: pw, xRange: [xa, xb], xLog: o.xLog, panels: [] };
+  const layout: FigureLayout = { left, plotWidth: pw, xRange: [xa, xb], xLog: o.xLog, panels: [], cursorPx: [] };
+  const cursors = o.cursors ?? [];
+  const pLog = o.paramLog ?? false;
 
   panels.forEach((p, k) => {
     const py0 = top + k * (ph + gap);
@@ -316,6 +335,19 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
       el('path', { d: path, stroke: s.color }, lines);
     }
 
+    // Cursor markers: where each line is at each cursor (full data, interpolated).
+    const marks = el('g', { 'clip-path': `url(#${clipId})` }, svg);
+    for (const c of cursors) {
+      for (const sr of p.series) {
+        const param = sr.param ?? sr.x;
+        const yv = interpAt(param, sr.y, sr.start, sr.end, c.at, pLog);
+        const xv = o.xy ? interpAt(param, sr.x, sr.start, sr.end, c.at, pLog) : c.at;
+        if (!ok(xv, yv)) continue;
+        el('circle', { cx: X(xv).toFixed(1), cy: Y(yv).toFixed(1), r: 3.5, fill: '#ffffff', stroke: sr.color, 'stroke-width': 1.5 }, marks);
+        if (o.xy) text(marks, c.label, { x: (X(xv) + 6).toFixed(1), y: (Y(yv) - 6).toFixed(1), fill: '#222222', 'font-weight': 'bold' });
+      }
+    }
+
     // Legend (top right, inside the panel) when there is more than one line.
     if (p.series.length > 1) {
       const rowH = fs * 1.4;
@@ -333,6 +365,21 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
       });
     }
   });
+
+  // Cursor lines across every panel (not in X-Y, where the cursor is a point on each curve).
+  if (panels.length > 0) {
+    const y0 = top;
+    const y1 = top + n * ph + (n - 1) * gap;
+    for (const c of cursors) {
+      const inside = !o.xy && c.at >= xa && c.at <= xb && (!o.xLog || c.at > 0);
+      layout.cursorPx.push(inside ? X(c.at) : null);
+      if (!inside) continue;
+      const cx = X(c.at).toFixed(1);
+      el('line', { x1: cx, x2: cx, y1: y0, y2: y1, stroke: '#333333', 'stroke-width': 1, 'stroke-dasharray': '5 3' }, svg);
+      el('rect', { x: X(c.at) - fs * 0.55, y: y0, width: fs * 1.1, height: fs * 1.25, fill: '#333333' }, svg);
+      text(svg, c.label, { x: cx, y: y0 + fs * 0.95, 'text-anchor': 'middle', fill: '#ffffff', 'font-weight': 'bold' });
+    }
+  }
 
   if (panels.length > 0) {
     text(labels, axisTitle(o.xTitle, xt.unitText), { x: left + pw / 2, y: height - fs * 0.6, 'text-anchor': 'middle' });

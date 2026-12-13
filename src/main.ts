@@ -1,6 +1,7 @@
 import './style.css';
 import { WORDS, applyWords, fill, initialLang, type Lang, type Words } from './i18n';
-import { renderFigure, xAtPixel, type FigureLayout } from './plot/chart';
+import { nearestPoint } from './analysis/interp';
+import { pixelMapper, renderFigure, xAtPixel, type FigureLayout } from './plot/chart';
 import { formatSI, parseSI } from './plot/ticks';
 import { applyTheme, loadPrefs, savePrefs, type ThemePref } from './prefs';
 import { parseInWorker } from './raw/client';
@@ -10,7 +11,9 @@ import { CALC_URL, LAB_URL, REPO_URL, TOOL_NAME } from './site';
 import {
   MAX_PANELS,
   addPanel,
+  bodeSummary,
   buildFigure,
+  readout,
   filterSignals,
   hasPositive,
   initialState,
@@ -51,6 +54,15 @@ const toolsEl = $('plot-tools');
 const resetZoomBtn = $<HTMLButtonElement>('reset-zoom');
 const zoomBox = $('zoom-box');
 const zoomHint = $('zoom-hint');
+const cursorPanel = $('cursor-panel');
+const cursorInputs = [$<HTMLInputElement>('cursor-a'), $<HTMLInputElement>('cursor-b')];
+const placeCursorsBtn = $<HTMLButtonElement>('place-cursors');
+const clearCursorsBtn = $<HTMLButtonElement>('clear-cursors');
+const readoutHead = $<HTMLTableSectionElement>('readout-head');
+const readoutBody = $<HTMLTableSectionElement>('readout-body');
+const readoutNote = $('readout-note');
+const bodePanel = $('bode-results');
+const bodeList = $<HTMLUListElement>('bode-list');
 const axesPanel = $<HTMLDetailsElement>('axes-panel');
 const axesRows = $<HTMLTableSectionElement>('axes-rows');
 const gridEl = $<HTMLInputElement>('grid');
@@ -270,6 +282,7 @@ function renderPlot(): void {
     phase: w().phase,
   });
   const width = Math.max(320, Math.floor(plotEl.clientWidth || 800));
+  drawnCursorSlots = [0, 1].filter((i) => view.cursors[i] !== null);
   const { svg, layout } = renderFigure(f.panels, {
     width,
     xLog: f.xLog,
@@ -284,9 +297,14 @@ function renderPlot(): void {
     format: fmt(),
     description: f.panels.map((p) => fill(w().chartDesc, { y: p.yTitle, x: f.xTitle })).join('; '),
     emptyText: w().chooseSignal,
+    cursors: drawnCursorSlots.map((i) => ({ label: i === 0 ? 'A' : 'B', at: view.cursors[i]! })),
+    paramLog: f.paramLog,
   });
   plotEl.replaceChildren(svg);
   lastLayout = f.panels.length ? layout : undefined;
+  lastFigure = f;
+  renderCursors(f);
+  renderBode(f);
   resetZoomBtn.disabled = !view.xAxis.range && !Object.values(view.yAxes).some((a) => a.range);
   zoomHint.hidden = !lastLayout;
   axesPanel.hidden = !lastLayout;
@@ -294,6 +312,101 @@ function renderPlot(): void {
 }
 
 let lastLayout: FigureLayout | undefined;
+let lastFigure: FigureModel | undefined;
+/** Which cursor (0 = A, 1 = B) each drawn cursor line is. */
+let drawnCursorSlots: number[] = [];
+
+const dash = '—';
+const show = (v: number, unit: string) => (Number.isFinite(v) ? formatSI(v, unit, fmt()) : dash);
+
+/** The cursor fields and the table of values at the cursors. */
+function renderCursors(f: FigureModel): void {
+  if (!doc) return;
+  const view = doc.view;
+  cursorPanel.hidden = f.panels.length === 0;
+  const r = readout(f, view, { x: 'x', magnitude: w().magnitude, phase: w().phase });
+  cursorInputs.forEach((inp, i) => {
+    const c = view.cursors[i];
+    inp.setAttribute('aria-label', fill(w().cursorAt, { c: i === 0 ? 'A' : 'B', name: r.param.name }));
+    if (document.activeElement !== inp) {
+      inp.value = c === null ? '' : formatSI(c, r.param.unit, fmt());
+      inp.removeAttribute('aria-invalid');
+    }
+  });
+  clearCursorsBtn.disabled = view.cursors.every((c) => c === null);
+  const th = (t: string) => {
+    const e = document.createElement('th');
+    e.scope = 'col';
+    e.textContent = t;
+    return e;
+  };
+  const head = document.createElement('tr');
+  head.append(th(w().signal), th('A'), th('B'), th('B − A'));
+  readoutHead.replaceChildren(head);
+  const row = (label: string, color: string | null, a: number, b: number, dl: number, unit: string) => {
+    const tr = document.createElement('tr');
+    const h = document.createElement('th');
+    h.scope = 'row';
+    if (color) {
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.dataset.color = color;
+      h.append(sw);
+    }
+    h.append(label);
+    tr.append(h);
+    for (const v of [a, b, dl]) {
+      const td = document.createElement('td');
+      td.textContent = show(v, unit);
+      tr.append(td);
+    }
+    return tr;
+  };
+  const rows = [row(r.param.name, null, r.param.a, r.param.b, r.param.delta, r.param.unit)];
+  for (const x of r.rows) rows.push(row(x.label, x.color, x.a, x.b, x.delta, x.unit));
+  readoutBody.replaceChildren(...rows);
+  // Swatch colours through the CSSOM (allowed by the CSP, unlike style attributes).
+  readoutBody.querySelectorAll<HTMLElement>('.swatch').forEach((e) => (e.style.background = e.dataset.color ?? ''));
+  readoutNote.textContent = Number.isFinite(r.param.inverse) ? `1/|Δ${r.param.name}| = ${formatSI(r.param.inverse, 'Hz', fmt())}` : '';
+  readoutNote.hidden = !readoutNote.textContent;
+}
+
+/** −3 dB points and margins under a Bode plot. */
+function renderBode(f: FigureModel): void {
+  const lines = bodeSummary(f);
+  bodePanel.hidden = lines.length === 0;
+  bodeList.replaceChildren(
+    ...lines.map((b) => {
+      const li = document.createElement('li');
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.style.background = b.color;
+      const name = document.createElement('strong');
+      name.textContent = b.label;
+      li.append(sw, name);
+      const parts: string[] = [];
+      if (b.cut) {
+        parts.push(fill(w().bodeMax, { db: show(b.cut.maxDb, 'dB'), f: show(b.cut.maxFreq, 'Hz') }));
+        const { lower, upper } = b.cut;
+        if (lower !== undefined && upper !== undefined) {
+          parts.push(fill(w().bodeBand, { f1: show(lower, 'Hz'), f2: show(upper, 'Hz'), bw: show(upper - lower, 'Hz') }));
+        } else if (lower !== undefined || upper !== undefined) {
+          parts.push(fill(w().bode3db, { f: show((lower ?? upper)!, 'Hz') }));
+        } else parts.push(w().bodeNo3db);
+      }
+      const m = b.margins;
+      const pm = m.phaseMargin !== undefined ? fill(w().bodePm, { pm: show(m.phaseMargin, '°'), f: show(m.gainCrossover!, 'Hz') }) : w().bodeNoPm;
+      const gm = m.gainMargin !== undefined ? fill(w().bodeGm, { gm: show(m.gainMargin, 'dB'), f: show(m.phaseCrossover!, 'Hz') }) : w().bodeNoGm;
+      const p1 = document.createElement('div');
+      p1.textContent = parts.join(' · ');
+      const p2 = document.createElement('div');
+      p2.className = 'hint';
+      p2.textContent = `${w().bodeIfLoop} ${pm} · ${gm}`;
+      li.append(p1, p2);
+      return li;
+    }),
+  );
+}
 
 interface AxisRow {
   tr: HTMLTableRowElement;
@@ -486,10 +599,62 @@ function resetZoom(): void {
   renderPlot();
 }
 resetZoomBtn.addEventListener('click', resetZoom);
-plotEl.addEventListener('dblclick', resetZoom);
 
-// Drag across the plot to zoom the shared x axis.
-let drag: { id: number; x0: number; x1: number; scale: number; box: DOMRect } | undefined;
+// Cursors typed by hand (keyboard), placed in view, or removed.
+cursorInputs.forEach((inp, i) => {
+  inp.addEventListener('change', () => {
+    if (!doc) return;
+    const t = inp.value.trim();
+    const v = t === '' ? null : parseSI(t);
+    if (v !== null && !Number.isFinite(v)) {
+      inp.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    doc.view.cursors[i] = v;
+    renderPlot();
+  });
+});
+placeCursorsBtn.addEventListener('click', () => {
+  if (!doc || !lastLayout) return;
+  const L = lastLayout;
+  doc.view.cursors = [xAtPixel(L, L.left + L.plotWidth / 3), xAtPixel(L, L.left + (2 * L.plotWidth) / 3)];
+  if (lastFigure?.xy) {
+    // In X-Y the cursors live on the sweep variable: a third and two thirds of its range.
+    const p = lastFigure.panels[0]?.series[0];
+    const param = p?.param;
+    if (p && param) {
+      const a = param[p.start];
+      const b = param[p.end - 1];
+      doc.view.cursors = [a + (b - a) / 3, a + (2 * (b - a)) / 3];
+    }
+  }
+  renderPlot();
+});
+clearCursorsBtn.addEventListener('click', () => {
+  if (!doc) return;
+  doc.view.cursors = [null, null];
+  renderPlot();
+});
+
+/** The sweep value under a click: x itself, or (X-Y) the nearest point of a curve in that panel. */
+function paramAtClick(px: number, py: number): number | undefined {
+  const L = lastLayout;
+  const f = lastFigure;
+  if (!L || !f) return undefined;
+  if (!f.xy) return xAtPixel(L, px);
+  const k = L.panels.findIndex((p) => py >= p.top && py <= p.top + p.height);
+  if (k < 0) return undefined;
+  const map = pixelMapper(L, k);
+  let best: { at: number; dist: number } | undefined;
+  for (const sr of f.panels[k].series) {
+    const n = nearestPoint(sr.x, sr.y, sr.start, sr.end, map, px, py);
+    if (n.index >= 0 && (!best || n.dist < best.dist)) best = { at: (sr.param ?? sr.x)[n.index], dist: n.dist };
+  }
+  return best?.at;
+}
+
+// On the plot: drag sideways to zoom; click to place a cursor; drag a cursor line to move it.
+let drag: { id: number; x0: number; x1: number; y0: number; scale: number; box: DOMRect; cursor: number | null } | undefined;
 const plotX = (clientX: number, box: DOMRect, scale: number) => (clientX - box.left) / scale;
 plotEl.addEventListener('pointerdown', (e) => {
   if (!lastLayout || e.button !== 0) return;
@@ -498,15 +663,27 @@ plotEl.addEventListener('pointerdown', (e) => {
   const box = svg.getBoundingClientRect();
   const scale = box.width / Number(svg.getAttribute('width'));
   const x = plotX(e.clientX, box, scale);
+  const y = (e.clientY - box.top) / scale;
   const L = lastLayout;
   if (x < L.left || x > L.left + L.plotWidth) return;
-  drag = { id: e.pointerId, x0: x, x1: x, scale, box };
+  // Grab a cursor line within 6 px (cursorPx follows the drawn cursors, A before B).
+  let cursor: number | null = null;
+  L.cursorPx.forEach((cx, i) => {
+    if (cx !== null && Math.abs(cx - x) <= 6 && cursor === null) cursor = drawnCursorSlots[i];
+  });
+  drag = { id: e.pointerId, x0: x, x1: x, y0: y, scale, box, cursor };
   plotEl.setPointerCapture(e.pointerId);
 });
 plotEl.addEventListener('pointermove', (e) => {
-  if (!drag || e.pointerId !== drag.id || !lastLayout) return;
+  if (!drag || e.pointerId !== drag.id || !lastLayout || !doc) return;
   const L = lastLayout;
   drag.x1 = Math.max(L.left, Math.min(L.left + L.plotWidth, plotX(e.clientX, drag.box, drag.scale)));
+  if (drag.cursor !== null) {
+    // Move the grabbed cursor (A = slot 0, B = slot 1) with the pointer.
+    doc.view.cursors[drag.cursor] = xAtPixel(L, drag.x1);
+    renderPlot();
+    return;
+  }
   const a = Math.min(drag.x0, drag.x1) * drag.scale;
   const b = Math.max(drag.x0, drag.x1) * drag.scale;
   const first = L.panels[0];
@@ -522,7 +699,18 @@ const endDrag = (e: PointerEvent) => {
   const d = drag;
   drag = undefined;
   zoomBox.hidden = true;
-  if (!doc || !lastLayout || Math.abs(d.x1 - d.x0) < 5) return;
+  if (!doc || !lastLayout || d.cursor !== null || e.type === 'pointercancel') return;
+  if (Math.abs(d.x1 - d.x0) < 5) {
+    // A click: place A, then B, then move whichever is nearer.
+    const at = paramAtClick(d.x0, d.y0);
+    if (at === undefined) return;
+    const c = doc.view.cursors;
+    if (c[0] === null) c[0] = at;
+    else if (c[1] === null) c[1] = at;
+    else c[Math.abs(c[0] - at) <= Math.abs(c[1] - at) ? 0 : 1] = at;
+    renderPlot();
+    return;
+  }
   const a = xAtPixel(lastLayout, Math.min(d.x0, d.x1));
   const b = xAtPixel(lastLayout, Math.max(d.x0, d.x1));
   doc.view.xAxis.range = [a, b];

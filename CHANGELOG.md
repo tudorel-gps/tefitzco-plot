@@ -24,6 +24,11 @@ uses [Semantic Versioning](https://semver.org/).
   axes; Bode plots (magnitude and unwrapped phase, phase ticks in steps of
   15/30/45/90°); X-Y plots with any signal as x, drawn fast even when the
   curve retraces itself a thousand times.
+- Stage 5: cursors A and B (click, drag, or typed), values of every line
+  at the cursors with B − A and 1/|Δt|; −3 dB points and loop-gain phase
+  and gain margins under Bode plots. Double-click no longer resets the
+  zoom (use Show everything). Two new LTspice samples: RLC band-pass and
+  a three-pole loop gain.
 - Stage 4: drag-to-zoom on the shared x axis (double-click to reset),
   typed axis ranges with SI prefixes, automatic y fitted to the visible
   data, logarithmic x and y axes, grid and minor grid switches; only the
