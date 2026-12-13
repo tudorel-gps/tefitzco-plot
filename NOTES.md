@@ -58,8 +58,9 @@ purpose: no fits of measurements (lab tool), no calculations with units
   lines (source file, x range) in the shared format of tefitzco-calc's
   docs/CSV-FORMAT.md, read by Lab (column choice) and Calc (`d = csv`);
   works offline after the first visit (manifest, icons, a service worker
-  written by the build, the same approach as Calc). Ready to publish; not
-  online yet.
+  written by the build, the same approach as Calc). Live at
+  plot.tefitzco.com (Cloudflare Pages project `tefitzco-plot`, connected to
+  GitHub `main`: every push deploys).
 - **Not done: the waveform-viewer text export** (File → Export data as
   text). Its exact format must come from real files, and none could be
   made: LTspice runs with administrator rights on this computer, so it
