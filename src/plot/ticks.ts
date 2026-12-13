@@ -17,9 +17,16 @@ export function niceStep(span: number, target = 6): number {
   return nice * p;
 }
 
-/** Major ticks of a linear axis. */
-export function linearTicks(min: number, max: number, target = 6): Ticks {
-  const step = niceStep(max - min, target);
+/** A step for an axis in degrees: 15°, 30°, 45°, 90° or 180° when the span allows it. */
+export function degreeStep(span: number, target = 6): number {
+  if (span < 60) return niceStep(span, target);
+  const raw = span / target;
+  return [15, 30, 45, 90, 180, 360].find((s) => s >= raw * 0.75) ?? niceStep(span, target);
+}
+
+/** Major ticks of a linear axis (with `step` given, that step is used). */
+export function linearTicks(min: number, max: number, target = 6, fixedStep?: number): Ticks {
+  const step = fixedStep ?? niceStep(max - min, target);
   const first = Math.ceil(min / step - 1e-9);
   const last = Math.floor(max / step + 1e-9);
   const major: number[] = [];

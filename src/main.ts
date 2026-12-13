@@ -1,13 +1,13 @@
 import './style.css';
 import { WORDS, applyWords, fill, initialLang, type Lang, type Words } from './i18n';
-import { renderChart } from './plot/chart';
+import { renderFigure } from './plot/chart';
 import { formatSI } from './plot/ticks';
 import { applyTheme, loadPrefs, savePrefs, type ThemePref } from './prefs';
 import { parseInWorker } from './raw/client';
 import type { Analysis, RawData, RawIssue } from './raw/parse';
 import type { LoadErrorCode } from './raw/protocol';
 import { CALC_URL, LAB_URL, REPO_URL, TOOL_NAME } from './site';
-import { buildPlot, defaultSelection, filterSignals, plotKind, signalIndexes } from './ui/view';
+import { MAX_PANELS, addPanel, buildFigure, filterSignals, initialState, modesFor, plotKind, removePanel, signalIndexes, toggleSignal, type Mode, type ViewState } from './ui/view';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const langEl = $<HTMLSelectElement>('lang');
@@ -19,7 +19,15 @@ const searchEl = $<HTMLInputElement>('signal-search');
 const listEl = $<HTMLUListElement>('signal-list');
 const noMatchEl = $('no-match');
 const plotEl = $('plot');
-const plotEmptyEl = $('plot-empty');
+const signalsTitle = $('signals-title');
+const modeEl = $<HTMLSelectElement>('mode');
+const modeWrap = $('mode-wrap');
+const xvarEl = $<HTMLSelectElement>('xvar');
+const xvarWrap = $('xvar-wrap');
+const tabsEl = $('panel-tabs');
+const addPanelBtn = $<HTMLButtonElement>('add-panel');
+const removePanelBtn = $<HTMLButtonElement>('remove-panel');
+const toolsEl = $('plot-tools');
 const opTable = $<HTMLTableElement>('op-table');
 
 const prefs = loadPrefs();
@@ -33,7 +41,7 @@ interface Doc {
   logName?: string;
   stepLabelsMatched: boolean;
   data: RawData;
-  selected: Set<number>;
+  view: ViewState;
 }
 let doc: Doc | undefined;
 /** Last status message, kept as a function so it follows language changes. */
@@ -122,19 +130,61 @@ async function openFiles(files: File[]): Promise<void> {
     logName: log?.name,
     stepLabelsMatched: res.stepLabelsMatched,
     data: res.data,
-    selected: new Set(plotKind(res.data) === 'table' ? signalIndexes(res.data) : defaultSelection(res.data)),
+    view: initialState(res.data),
   };
   doc = d;
   searchEl.value = '';
   setStatus(() => fileSummary(d), d.data.warnings.length > 0);
   workspace.hidden = false;
+  renderAll();
+}
+
+function renderAll(): void {
+  renderTools();
   renderSignals();
   renderPlot();
+}
+
+const MODE_KEY: Record<Mode, keyof Words> = { stack: 'modeStack', xy: 'modeXy', bode: 'modeBode' };
+
+function renderTools(): void {
+  if (!doc) return;
+  const d = doc.data;
+  const v = doc.view;
+  const modes = modesFor(d);
+  toolsEl.hidden = modes.length === 0;
+  modeWrap.hidden = modes.length < 2;
+  modeEl.replaceChildren(
+    ...modes.map((m) => new Option(fill(w()[MODE_KEY[m]], { x: d.variables[0].name }), m, false, m === v.mode)),
+  );
+  xvarWrap.hidden = v.mode !== 'xy';
+  xvarEl.replaceChildren(...d.variables.map((x, i) => new Option(x.name, String(i), false, i === v.xVar)));
+  tabsEl.replaceChildren(
+    ...v.panels.map((_, k) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = fill(w().plotN, { n: k + 1 });
+      b.setAttribute('aria-pressed', String(k === v.active));
+      b.addEventListener('click', () => {
+        v.active = k;
+        renderAll();
+        tabsEl.querySelectorAll('button')[k]?.focus();
+      });
+      return b;
+    }),
+  );
+  tabsEl.hidden = v.panels.length < 2;
+  addPanelBtn.disabled = v.panels.length >= MAX_PANELS;
+  removePanelBtn.hidden = v.panels.length < 2;
 }
 
 function renderSignals(): void {
   if (!doc) return;
   const d = doc;
+  const view = d.view;
+  const inPanel = new Set(view.panels[view.active]);
+  signalsTitle.textContent =
+    view.panels.length > 1 ? fill(w().signalsIn, { n: view.active + 1 }) : w().signals;
   const all = signalIndexes(d.data);
   const shown = filterSignals(d.data, all, searchEl.value);
   listEl.replaceChildren(
@@ -145,10 +195,9 @@ function renderSignals(): void {
       const box = document.createElement('input');
       box.type = 'checkbox';
       box.value = String(i);
-      box.checked = d.selected.has(i);
+      box.checked = inPanel.has(i);
       box.addEventListener('change', () => {
-        if (box.checked) d.selected.add(i);
-        else d.selected.delete(i);
+        toggleSignal(view, i, box.checked);
         renderPlot();
       });
       const name = document.createElement('span');
@@ -167,15 +216,13 @@ function renderSignals(): void {
 function renderPlot(): void {
   if (!doc) return;
   const d = doc.data;
-  // Keep the order of the file, not the order of clicking.
-  const selected = signalIndexes(d).filter((i) => doc!.selected.has(i));
+  const view = doc.view;
   const kind = plotKind(d);
   opTable.hidden = kind !== 'table';
   plotEl.hidden = kind === 'table';
-  plotEmptyEl.hidden = selected.length > 0;
   if (kind === 'table') {
     opTable.tBodies[0].replaceChildren(
-      ...selected.map((i) => {
+      ...view.panels[0].map((i) => {
         const tr = document.createElement('tr');
         const th = document.createElement('th');
         th.scope = 'row';
@@ -188,26 +235,23 @@ function renderPlot(): void {
     );
     return;
   }
-  if (selected.length === 0) {
-    plotEl.replaceChildren();
-    return;
-  }
-  const m = buildPlot(d, selected, (n) => fill(w().runN, { n }));
+  const f = buildFigure(d, view, {
+    runLabel: (n) => fill(w().runN, { n }),
+    magnitude: w().magnitude,
+    phase: w().phase,
+  });
   const width = Math.max(320, Math.floor(plotEl.clientWidth || 800));
-  const height = Math.round(Math.min(520, Math.max(300, width * 0.55)));
-  const yTitle = kind === 'freq' ? `${m.yTitle} ${w().magnitude}` : m.yTitle;
-  const svg = renderChart(m.series, {
+  const svg = renderFigure(f.panels, {
     width,
-    height,
-    xLog: m.xLog,
-    xTitle: m.xTitle,
-    xUnit: m.xUnit,
-    yTitle,
-    yUnit: m.yUnit,
+    xLog: f.xLog,
+    xy: f.xy,
+    xTitle: f.xTitle,
+    xUnit: f.xUnit,
     fontSize: 13,
     lineWidth: 1.5,
     format: fmt(),
-    description: fill(w().chartDesc, { y: yTitle, x: m.xTitle }),
+    description: f.panels.map((p) => fill(w().chartDesc, { y: p.yTitle, x: f.xTitle })).join('; '),
+    emptyText: w().chooseSignal,
   });
   plotEl.replaceChildren(svg);
 }
@@ -217,7 +261,7 @@ function render(): void {
   langEl.value = lang;
   applyWords(document, lang);
   showStatus();
-  renderPlot();
+  renderAll();
 }
 
 // Files: the picker, or a drop anywhere on the page.
@@ -247,6 +291,27 @@ document.addEventListener('drop', (e) => {
 });
 
 searchEl.addEventListener('input', renderSignals);
+modeEl.addEventListener('change', () => {
+  if (!doc) return;
+  doc.view.mode = modeEl.value as Mode;
+  renderAll();
+});
+xvarEl.addEventListener('change', () => {
+  if (!doc) return;
+  doc.view.xVar = Number(xvarEl.value);
+  renderPlot();
+});
+addPanelBtn.addEventListener('click', () => {
+  if (!doc || !addPanel(doc.view)) return;
+  renderAll();
+  searchEl.focus();
+});
+removePanelBtn.addEventListener('click', () => {
+  if (!doc) return;
+  removePanel(doc.view);
+  renderAll();
+  addPanelBtn.focus();
+});
 
 // Redraw when the plot area changes width (window resize, phone rotation).
 let lastWidth = 0;

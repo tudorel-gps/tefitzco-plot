@@ -24,10 +24,12 @@ purpose: no fits of measurements (lab tool), no calculations with units
   DC sweep, AC magnitude in dB on a log axis), .step runs in colour with
   their parameter in the legend, table of values for .op, translated error
   messages, min/max decimation.
-- **Stage 3** (next, waiting for the owner's go-ahead): Bode with phase,
-  X-Y, stacked plots with a shared x axis.
-- Later stages, in the order of the specification: Bode / DC / X-Y plots,
-  stacked plots with a shared axis, axes (auto/manual, lin/log, SI
+- **Stage 3** (done): stacked plots (up to 6) with a shared x axis, each
+  with its own y axis and unit; Bode (magnitude in dB and unwrapped phase
+  in degrees, phase ticks at 15/30/45/90°); X-Y with any signal as x.
+- **Stage 4** (next, waiting for the owner's go-ahead): axes: auto and
+  manual range, zoom, linear/log, minor grid on linear axes.
+- Later stages, in the order of the specification: axes (auto/manual, lin/log, SI
   prefixes, grids), two cursors and −3 dB / margins, measurements panel,
   .step colours and legend, report styling, exports (SVG, PNG 2x/4x,
   PDF-friendly SVG, clipboard, CSV of the visible data), min/max decimation
@@ -49,11 +51,16 @@ purpose: no fits of measurements (lab tool), no calculations with units
   Worker cannot start).
 - `src/plot/ticks.ts`: nice linear ticks, decades, SI prefixes, decimal
   separator per language, real minus sign.
-- `src/plot/decimate.ts`: min/max decimation (≤ 4 points per pixel column).
-- `src/plot/chart.ts`: the SVG chart (white background, real text,
-  Okabe–Ito palette, grid, minor grid on log axes, legend, clip path).
-- `src/ui/view.ts`: plot kind, signal list, default choice, search, lines
-  and colours per run. Pure functions, tested on the samples.
+- `src/plot/decimate.ts`: min/max decimation (≤ 4 points per pixel
+  column) for ordered x; `pixelDedupe` for X-Y (each pixel-to-pixel
+  segment drawn once).
+- `src/plot/chart.ts`: `renderFigure`, one SVG with stacked panels (white
+  background, real text, Okabe–Ito palette, grid, minor grid on log axes,
+  a legend per panel, clip paths, left margins aligned).
+- `src/ui/view.ts`: plot kind, modes (stack / bode / xy), view state
+  (plots, active plot, x signal), signal list and search, `buildFigure`
+  (lines and colours per run, magnitude and unwrapped phase). Pure
+  functions, tested on the samples.
 - `src/main.ts`, `index.html`: page wiring (files, list, plot, op table).
 
 ### How to run
@@ -98,8 +105,17 @@ npm run preview
   Romanian uses a decimal comma.
 - **Colours**: per signal when there is one run; per run when the file is
   stepped, so each run keeps its colour.
-- **AC files** show the magnitude in dB for now; the phase comes with the
-  Bode plot in stage 3.
+- **Bode**: each plot of an AC file becomes a magnitude and a phase plot
+  with the same signals and colours. The phase is unwrapped run by run
+  (no 360° jumps), starting in (−180°, 180°].
+- **Stacked plots** share the x range and grid; tick labels and the x
+  title are drawn once, under the last plot. Empty plots are left out of
+  the figure. The signal list edits the plot chosen with the "Plot n"
+  buttons.
+- **X-Y decimation**: min/max per column assumes ordered x, so X-Y uses
+  segment dedupe instead: a 1M-point steady-state ellipse (traced 1000
+  times) became 6,391 segments instead of 953,015 with plain
+  consecutive-pixel dedupe (1.1 s and a frozen page → 0.32 s).
 - **`npm run preview` sends the headers of `public/_headers`**
   (vite.config.ts), so the CSP is tested locally; the Worker is a separate
   same-origin script, allowed by `script-src 'self'`.
@@ -117,6 +133,9 @@ npm run preview
   in AC or DC analyses, stepped FastAccess files, `.raw` files over a few
   hundred kB (the largest sample is 0.9 MB), files from LTspice versions
   other than 26.1.1, LTspice for macOS.
+- Stage 3 checked in the same preview: Bode of rc_ac (phase −45° near
+  159 Hz), two stacked transient plots (V and mA), X-Y of the DC sweep and
+  of the 1M-point file.
 - Checked in the Claude desktop preview (Chromium) under the real CSP:
   all samples, a cut file, a non-.raw file named .raw, search, keyboard
   (Tab/Space on the list), a 375 px wide viewport, English/Romanian,
@@ -127,5 +146,5 @@ npm run preview
 
 ## What is next
 
-- Stage 3: Bode (dB and phase vs log frequency), X-Y, several stacked
-  plots with a shared x axis, each with its own y axis and units.
+- Stage 4: axes: auto and manual range, zoom, linear/log on both axes,
+  minor grid; then cursors (stage 5).

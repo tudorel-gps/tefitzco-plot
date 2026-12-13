@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { minMaxDecimate } from '../src/plot/decimate';
+import { minMaxDecimate, pixelDedupe } from '../src/plot/decimate';
 
 describe('min/max decimation', () => {
   // 1,000,000 points of sin(2π·50·t) over 1 s, with one spike of +10 at
@@ -49,5 +49,50 @@ describe('min/max decimation', () => {
     big[50] = 2;
     const e = minMaxDecimate(Float64Array.from({ length: 100 }, (_, i) => i), big, 0, 100, 2, (v) => v / 50);
     expect(Array.from(e.y)).toEqual([2]);
+  });
+});
+
+describe('X-Y decimation (pixel dedupe)', () => {
+  // A circle of radius 100 px traced 50 times with 1e5 points.
+  const n = 100_000;
+  const x = Float64Array.from({ length: n }, (_, i) => Math.cos((2 * Math.PI * 50 * i) / n));
+  const y = Float64Array.from({ length: n }, (_, i) => Math.sin((2 * Math.PI * 50 * i) / n));
+  const px = (a: number, b: number): [number, number] => [a * 100 + 200, b * 100 + 200];
+
+  it('a curve traced 50 times costs about one trace', () => {
+    const d = pixelDedupe(x, y, 0, n, px);
+    // One turn has 2000 points; 2π·100 = 628 px of circumference, so at
+    // most ~2000 segments for the first turn and a few for the rest.
+    expect(d.x.length).toBeLessThan(2500);
+    expect(d.x[0]).toBe(1);
+    const finite = Array.from(d.y).filter(Number.isFinite);
+    expect(Math.max(...finite)).toBeGreaterThan(0.999);
+    expect(Math.min(...Array.from(d.x).filter(Number.isFinite))).toBeLessThan(-0.999);
+  });
+
+  it('draws every pixel the full data draws', () => {
+    // Every segment of the full curve, snapped to pixels, is in the result.
+    const d = pixelDedupe(x, y, 0, n, px);
+    const key = (a: [number, number], b: [number, number]) => {
+      const s1 = `${Math.round(a[0])},${Math.round(a[1])}`;
+      const s2 = `${Math.round(b[0])},${Math.round(b[1])}`;
+      return s1 < s2 ? `${s1}|${s2}` : `${s2}|${s1}`;
+    };
+    const kept = new Set<string>();
+    for (let i = 1; i < d.x.length; i++) {
+      if (Number.isFinite(d.x[i]) && Number.isFinite(d.x[i - 1])) kept.add(key(px(d.x[i - 1], d.y[i - 1]), px(d.x[i], d.y[i])));
+    }
+    for (let i = 1; i < 2000; i++) {
+      const a = px(x[i - 1], y[i - 1]);
+      const b = px(x[i], y[i]);
+      if (Math.round(a[0]) === Math.round(b[0]) && Math.round(a[1]) === Math.round(b[1])) continue;
+      expect(kept.has(key(a, b))).toBe(true);
+    }
+  });
+
+  it('lifts the pen at non-finite points and keeps a lone dot', () => {
+    const d = pixelDedupe([0, Number.NaN, 5, 9], [0, 1, 5, 9], 0, 4, (a, b) => [a, b]);
+    expect(Array.from(d.x)).toEqual([5, 9]);
+    expect(Array.from(pixelDedupe([1, 1.1], [1, 1.1], 0, 2, (a, b) => [a, b]).x)).toEqual([1]); // both points in one pixel: the first stays
   });
 });

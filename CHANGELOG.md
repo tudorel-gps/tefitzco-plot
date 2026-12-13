@@ -20,6 +20,10 @@ uses [Semantic Versioning](https://semver.org/).
   frequency), .step runs in colour with parameter values in the legend,
   table for .op, translated error messages, SI-prefix axes, min/max
   decimation for files with a million points.
+- Stage 3: up to six stacked plots with a shared x axis and their own y
+  axes; Bode plots (magnitude and unwrapped phase, phase ticks in steps of
+  15/30/45/90°); X-Y plots with any signal as x, drawn fast even when the
+  curve retraces itself a thousand times.
 - `npm run preview` applies the CSP from `public/_headers`.
 - Front page: the tool's role, "See also" links to Tefitzco Calc and the lab
   data plotter.

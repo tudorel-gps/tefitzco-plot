@@ -53,14 +53,20 @@
 
       <div class="workspace" id="workspace" hidden>
         <aside class="signals" aria-labelledby="signals-title">
-          <h2 id="signals-title" data-i18n="signals">Signals</h2>
+          <h2 id="signals-title">Signals</h2>
           <input id="signal-search" type="search" autocomplete="off" data-i18n-placeholder="searchSignals" data-i18n-label="searchSignals" />
           <ul id="signal-list" class="signal-list"></ul>
           <p id="no-match" class="hint" data-i18n="noMatch" hidden>No signal matches.</p>
         </aside>
-        <section class="plot-area" aria-live="polite">
-          <div id="plot" class="plot"></div>
-          <p id="plot-empty" class="hint" data-i18n="chooseSignal" hidden>Tick a signal on the left to plot it.</p>
+        <section class="plot-area">
+          <div class="plot-tools" id="plot-tools">
+            <label id="mode-wrap"><span data-i18n="view">View</span> <select id="mode"></select></label>
+            <label id="xvar-wrap" hidden><span data-i18n="xSignal">X axis</span> <select id="xvar"></select></label>
+            <div class="panel-tabs" id="panel-tabs" role="group" data-i18n-label="plotsGroup"></div>
+            <button type="button" id="add-panel" data-i18n="addPlot">Add a plot</button>
+            <button type="button" id="remove-panel" data-i18n="removePlot">Remove this plot</button>
+          </div>
+          <div id="plot" class="plot" aria-live="polite"></div>
           <table id="op-table" class="op-table" hidden>
             <caption data-i18n="opTitle">Operating point</caption>
             <thead><tr><th scope="col" data-i18n="opQuantity">Quantity</th><th scope="col" data-i18n="opValue">Value</th></tr></thead>

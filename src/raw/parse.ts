@@ -423,3 +423,22 @@ export function magDb(re: number, im: number): number {
 export function phaseDeg(re: number, im: number): number {
   return (Math.atan2(im, re) * 180) / Math.PI;
 }
+
+/**
+ * Continuous phase in degrees: removes the 360° jumps of atan2 between
+ * neighbouring points of [start, end). The first point stays in (−180, 180].
+ */
+export function unwrapPhaseDeg(re: ArrayLike<number>, im: ArrayLike<number>, start: number, end: number, out: Float64Array): void {
+  let offset = 0;
+  let prev = Number.NaN;
+  for (let i = start; i < end; i++) {
+    const p = phaseDeg(re[i], im[i]);
+    if (Number.isFinite(prev)) {
+      const d = p + offset - prev;
+      if (d > 180) offset -= 360 * Math.round(d / 360);
+      else if (d < -180) offset += 360 * Math.round(-d / 360);
+    }
+    out[i] = p + offset;
+    prev = out[i];
+  }
+}

@@ -65,3 +65,69 @@ export function minMaxDecimate(
   flush();
   return { x: Float64Array.from(outX), y: Float64Array.from(outY) };
 }
+
+/**
+ * Decimation for X-Y plots, where x is not ordered and a curve can pass over
+ * itself thousands of times (an ellipse traced once per period). Points are
+ * snapped to pixels; a segment between two pixels is kept only the first
+ * time it appears (in either direction). Gaps between kept segments are
+ * marked by a NaN point, where the line is lifted. The drawing is the same
+ * to the pixel, but a curve traced 1000 times costs about one trace.
+ * `toPx` maps a point to pixel coordinates.
+ */
+export function pixelDedupe(
+  x: ArrayLike<number>,
+  y: ArrayLike<number>,
+  start: number,
+  end: number,
+  toPx: (x: number, y: number) => [number, number],
+): XY {
+  const outX: number[] = [];
+  const outY: number[] = [];
+  const seen = new Set<number>();
+  // Pixels are folded into 2^26 cells; a pair of cells into one exact integer (< 2^52).
+  const cell = (px: number, py: number) => ((Math.round(px) & 0x1fff) << 13) | (Math.round(py) & 0x1fff);
+  let prev = -1;
+  let prevCell = -1;
+  let pen = false;
+  for (let i = start; i < end; i++) {
+    if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) {
+      prev = -1;
+      pen = false;
+      continue;
+    }
+    const [px, py] = toPx(x[i], y[i]);
+    const c = cell(px, py);
+    if (prev < 0) {
+      prev = i;
+      prevCell = c;
+      continue;
+    }
+    if (c === prevCell) continue;
+    const key = Math.min(c, prevCell) * 0x4000000 + Math.max(c, prevCell);
+    if (seen.has(key)) {
+      pen = false;
+    } else {
+      seen.add(key);
+      if (!pen) {
+        if (outX.length) {
+          outX.push(Number.NaN);
+          outY.push(Number.NaN);
+        }
+        outX.push(x[prev]);
+        outY.push(y[prev]);
+      }
+      outX.push(x[i]);
+      outY.push(y[i]);
+      pen = true;
+    }
+    prev = i;
+    prevCell = c;
+  }
+  // A curve that never leaves one pixel is still a dot.
+  if (outX.length === 0 && prev >= 0) {
+    outX.push(x[prev]);
+    outY.push(y[prev]);
+  }
+  return { x: Float64Array.from(outX), y: Float64Array.from(outY) };
+}

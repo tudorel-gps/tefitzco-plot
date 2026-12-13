@@ -5,18 +5,24 @@ files) into clean plots for reports. Free, open source (MIT), and entirely in
 your browser: files never leave your computer. Planned address:
 **plot.tefitzco.com**.
 
-> **Status: in development, stage 2 of several.** Open a .raw file (and its
-> .log for .step values), pick signals from a searchable list and plot them.
-> Bode phase, cursors, measurements, styling and exports are not there yet.
+> **Status: in development, stage 3 of several.** Open a .raw file (and its
+> .log for .step values), pick signals from a searchable list, and plot
+> them in stacked plots, as a Bode plot or as X-Y. Zoom, cursors,
+> measurements, styling and exports are not there yet.
 > See [NOTES.md](NOTES.md) for the plan.
 
 ## Usage
 
 1. Drop an LTspice `.raw` file anywhere on the page, or press **choose
    files**. For a `.step` simulation, select the `.log` file too.
-2. Tick signals in the list (the search box filters it). Transient and DC
-   files plot the values; AC files plot the magnitude in dB on a
-   logarithmic frequency axis; `.op` files show a table.
+2. Tick signals in the list (the search box filters it). `.op` files show
+   a table.
+3. **Add a plot** stacks another plot under the first, on the same x axis
+   with its own y axis; the **Plot n** buttons choose which plot the list
+   edits. Put signals with different units in different plots.
+4. **View**: transient and DC files plot over time / the swept source, or
+   **X-Y** with any signal on the x axis. AC files are shown as Bode plots:
+   magnitude (dB) and phase (°) over a logarithmic frequency axis.
 
 Large files are fine: the file is parsed in a background worker and lines
 are drawn from at most four points per pixel column, peaks kept.

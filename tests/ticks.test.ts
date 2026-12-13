@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { engExponent, formatSI, linearAxisFormat, linearTicks, logTickLabel, logTicks, niceStep } from '../src/plot/ticks';
+import { degreeStep, engExponent, formatSI, linearAxisFormat, linearTicks, logTickLabel, logTicks, niceStep } from '../src/plot/ticks';
 
 const EN = { decimal: '.' };
 const RO = { decimal: ',' };
@@ -62,5 +62,16 @@ describe('SI formatting', () => {
 
   it('log tick labels', () => {
     expect([1, 10, 100, 1e3, 1e4, 1e5, 1e6].map((v) => logTickLabel(v, EN))).toEqual(['1', '10', '100', '1k', '10k', '100k', '1M']);
+  });
+});
+
+describe('degree axes', () => {
+  it('steps of 15/30/45/90° for phase', () => {
+    expect(degreeStep(90)).toBe(15); // 0..−90: 90/6 = 15
+    expect(degreeStep(180)).toBe(30);
+    expect(degreeStep(270)).toBe(45);
+    expect(degreeStep(540)).toBe(90);
+    expect(degreeStep(20)).toBe(2); // small spans: normal nice steps (20/6 = 3.3 → 2)
+    expect(linearTicks(-94.5, 4.5, 6, degreeStep(99)).major).toEqual([-90, -75, -60, -45, -30, -15, 0]);
   });
 });

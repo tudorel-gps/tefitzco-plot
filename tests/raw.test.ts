@@ -12,6 +12,7 @@ import {
   parseRaw,
   parseStepLog,
   phaseDeg,
+  unwrapPhaseDeg,
   splitRuns,
   type RawData,
 } from '../src/raw/parse';
@@ -268,5 +269,24 @@ describe('files we cannot read give a coded error', () => {
       if (marker.every((b, k) => full[i + k] === b)) end = i + marker.length;
     }
     expect(code(full.subarray(0, end))).toBe('noData');
+  });
+});
+
+describe('phase unwrapping', () => {
+  it('removes 360° jumps', () => {
+    // Phase going −170°, −190°, −350°, −370°: atan2 gives −170, 170, 10, −10.
+    const deg = [-170, -190, -350, -370];
+    const re = deg.map((d) => Math.cos((d * Math.PI) / 180));
+    const im = deg.map((d) => Math.sin((d * Math.PI) / 180));
+    const out = new Float64Array(4);
+    unwrapPhaseDeg(re, im, 0, 4, out);
+    out.forEach((v, i) => expect(v).toBeCloseTo(deg[i], 9));
+  });
+
+  it('starts again for each run', () => {
+    const out = new Float64Array(4);
+    unwrapPhaseDeg([1, -1, 1, -1], [0, 1e-9, 0, -1e-9], 2, 4, out);
+    expect(out[2]).toBe(0);
+    expect(out[3]).toBeCloseTo(-180, 6);
   });
 });

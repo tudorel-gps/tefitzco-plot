@@ -155,3 +155,22 @@ body.dragging .open { border-color: var(--accent); background: color-mix(in srgb
 .op-table caption { text-align: left; font-weight: 600; padding-bottom: 0.4rem; }
 .op-table th, .op-table td { border: 1px solid var(--rule); padding: 0.3rem 0.7rem; text-align: left; }
 .op-table td:last-child { font-family: var(--mono); text-align: right; }
+
+.plot-tools { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; align-items: center; margin-bottom: 0.6rem; font-size: 0.9rem; }
+.plot-tools label { display: flex; gap: 0.4rem; align-items: center; color: var(--muted); }
+.plot-tools label[hidden] { display: none; }
+.plot-tools select, .plot-tools button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.25rem 0.55rem;
+}
+.plot-tools button { cursor: pointer; }
+.plot-tools button:disabled { opacity: 0.5; cursor: default; }
+.panel-tabs { display: flex; gap: 0.3rem; }
+.panel-tabs button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+
+/* Elements hidden by the script stay hidden whatever their display rule. */
+[hidden] { display: none !important; }
