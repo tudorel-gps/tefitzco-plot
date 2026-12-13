@@ -1,7 +1,7 @@
 import './style.css';
-import { WORDS, applyWords, fill, initialLang, type Lang } from './i18n';
+import { applyWords, initialLang, type Lang } from './i18n';
 import { applyTheme, loadPrefs, savePrefs, type ThemePref } from './prefs';
-import { REPO_URL, TOOL_NAME } from './site';
+import { CALC_URL, LAB_URL, REPO_URL, TOOL_NAME } from './site';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const langEl = $<HTMLSelectElement>('lang');
@@ -14,13 +14,13 @@ function render(): void {
   document.documentElement.lang = lang;
   langEl.value = lang;
   applyWords(document, lang);
-  // TODO(template): replace this demo with the tool. Keep every visible text in i18n.ts.
-  $('demo').textContent = fill(WORDS[lang].example, { name: 'Ada' });
 }
 
 document.title = TOOL_NAME;
 $('tool-name').textContent = TOOL_NAME;
 $<HTMLAnchorElement>('github-link').href = REPO_URL;
+$<HTMLAnchorElement>('calc-link').href = CALC_URL;
+$<HTMLAnchorElement>('lab-link').href = LAB_URL;
 themeEl.value = prefs.theme;
 applyTheme(document.documentElement, prefs.theme);
 

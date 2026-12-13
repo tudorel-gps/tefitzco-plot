@@ -3,19 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- TODO(template): describe the tool, and set the title and icon. -->
-    <meta name="description" content="A free, open-source tool for engineers and students." />
+    <meta name="description" content="Free, open-source tool that turns LTspice simulation results (.raw files) into report-ready plots, entirely in your browser." />
     <meta name="color-scheme" content="light dark" />
-    <title>Tefitzco Tool</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23234'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3ET%3C/text%3E%3C/svg%3E" />
+    <title>Tefitzco Plot</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23234'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3EP%3C/text%3E%3C/svg%3E" />
   </head>
   <body>
     <a class="skip" href="#content" data-i18n="skip">Skip to the content</a>
 
     <header class="bar">
       <div class="brand">
-        <h1 id="tool-name">Tefitzco Tool</h1>
-        <span class="tagline" data-i18n="tagline">A free tool for engineers and students</span>
+        <h1 id="tool-name">Tefitzco Plot</h1>
+        <span class="tagline" data-i18n="tagline">LTspice results as report-ready plots</span>
       </div>
       <nav class="toolbar" aria-label="Menu" data-i18n-label="menu">
         <label>
@@ -37,8 +36,16 @@
     </header>
 
     <main id="content" tabindex="-1">
-      <p data-i18n="hello">This is where the tool goes.</p>
-      <p id="demo"></p>
+      <p class="role" data-i18n="role">Tefitzco Plot does one thing: it turns LTspice simulation results (.raw files) into clean plots for reports.</p>
+      <p class="status" data-i18n="status">In development.</p>
+      <section class="see-also" aria-labelledby="see-also-title">
+        <h2 id="see-also-title" data-i18n="seeAlso">See also</h2>
+        <ul>
+          <li><a id="calc-link" href="https://calc.tefitzco.com" data-i18n="seeAlsoCalc">Tefitzco Calc: calculations with units</a></li>
+          <li><a id="lab-link" href="https://lab.tefitzco.com" data-i18n="seeAlsoLab">Lab data plotter: plots and fits of measurements</a></li>
+        </ul>
+        <p data-i18n="seeAlsoCsv">The tools exchange data as CSV files.</p>
+      </section>
     </main>
 
     <!-- The standard Tefitzco footer: keep it in every tool. -->
@@ -46,11 +53,11 @@
       <p>
         <span data-i18n="footerMadeBy">Made by Tefitzco</span> ·
         <a href="mailto:contact@tefitzco.com">contact@tefitzco.com</a> ·
-        <a id="github-link" href="https://github.com/tudorel-gps/tool-template" rel="noopener" data-i18n="footerSource">Source code on GitHub</a> ·
+        <a id="github-link" href="https://github.com/tudorel-gps/tefitzco-plot" rel="noopener" data-i18n="footerSource">Source code on GitHub</a> ·
         <a href="./LICENSE.txt" data-i18n="footerLicense">MIT license</a> ·
         <a href="./THIRD_PARTY_LICENSES.txt" data-i18n="footerThirdParty">Third-party licenses</a>
       </p>
-      <p data-i18n="footerPrivacy">Runs entirely in your browser: nothing you type leaves this page.</p>
+      <p data-i18n="footerPrivacy">Runs entirely in your browser: your files never leave this page.</p>
     </footer>
 
     <script type="module" src="/src/main.ts"></script>

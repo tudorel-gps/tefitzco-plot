@@ -87,3 +87,10 @@ main:focus { outline: none; }
   .bar, .foot, .skip { display: none !important; }
   body { background: #fff; color: #000; }
 }
+
+.role { font-size: 1.1rem; max-width: 46rem; }
+.status { color: var(--muted); max-width: 46rem; }
+.see-also { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--rule); max-width: 46rem; }
+.see-also h2 { font-size: 1rem; margin: 0 0 0.5rem; }
+.see-also ul { margin: 0 0 0.5rem; padding-left: 1.2rem; }
+.see-also p { color: var(--muted); font-size: 0.9rem; margin: 0; }

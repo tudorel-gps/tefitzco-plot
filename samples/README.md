@@ -1,0 +1,34 @@
+# Sample LTspice files
+
+Real output of **LTspice 26.1.1 for Windows**, made in batch mode from the
+netlists next to them. The tests in `tests/raw.test.ts` read every file.
+
+| File | Made with | Contents |
+|---|---|---|
+| `rc_tran.raw` | `LTspice.exe -b rc_tran.cir` | RC charge, R = 1 kΩ, C = 1 µF, 5 V step, 5 ms; binary |
+| `rc_tran_ascii.raw` | `LTspice.exe -b -ascii rc_tran_ascii.cir` | the same, ASCII |
+| `rc_tran_double.raw` | `-b`, netlist has `.options numdgt=15` | the same, all values float64 (flag `double`) |
+| `rc_tran_fastaccess.raw` | `LTspice.exe -FastAccess` on a copy of `rc_tran.raw` | the same, column-major (flag `fastaccess`) |
+| `rc_ac.raw`, `rc_ac_ascii.raw` | `-b` / `-b -ascii` | RC low-pass, R = 1 kΩ, C = 1 µF, `.ac dec 50 1 100k`; complex |
+| `rc_step.raw`, `rc_step_ascii.raw` | `-b` / `-b -ascii` | RC charge with `.step param R list 1k 2k 5k`, 10 ms |
+| `rc_step.log` | written by LTspice with `rc_step.raw` | the `.step` values (they are not in the .raw file) |
+| `divider_dc.raw`, `divider_dc_ascii.raw` | `-b` / `-b -ascii` | `.dc V1 0 5 0.01`, 1 kΩ/2 kΩ divider and a diode |
+| `divider_op.raw` | `-b` | `.op`, 9 V across 1 kΩ + 2 kΩ |
+
+Two edits after LTspice wrote them, both outside the data:
+
+- The `Title:` line held the full path of the netlist on the computer that
+  made it; it was shortened to `* <netlist name>`. The rest of each file is
+  untouched (`.gitattributes` keeps the bytes exactly, CRLF included).
+- Lines with local paths were removed from `rc_step.log`.
+
+LTspice refuses to convert complex (AC) files to FastAccess ("Can't convert
+complex data files to Fast Access format"), so there is no AC FastAccess
+sample.
+
+To regenerate (Windows, LTspice installed in the default place):
+
+```
+"%LOCALAPPDATA%\Programs\ADI\LTspice\LTspice.exe" -b rc_tran.cir
+"%LOCALAPPDATA%\Programs\ADI\LTspice\LTspice.exe" -b -ascii rc_tran_ascii.cir
+```

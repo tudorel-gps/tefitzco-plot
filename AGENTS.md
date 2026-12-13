@@ -1,12 +1,13 @@
 # Rules for AI coding agents
 
-<!-- TODO(template): adapt the first section to the tool; keep the rules. -->
-
 ## The project
 
-TOOL NAME is a free tool of the Tefitzco family for engineers and students:
-a static website, MIT licensed. Read **NOTES.md first**: it has the status,
-the design decisions and the known issues.
+Tefitzco Plot (plot.tefitzco.com) is a free tool of the Tefitzco family for
+engineers and students: a static website, MIT licensed. It does **one** job:
+it shows LTspice simulation results (.raw files) as report-ready plots. It
+does not fit measurements (that is the lab tool) and does not calculate with
+units (that is calc); data moves between the tools as CSV. Read **NOTES.md
+first**: it has the status, the design decisions and the known issues.
 
 ## Rules
 
@@ -28,5 +29,9 @@ the design decisions and the known issues.
   repositories or change GitHub settings unless the person asks.**
 - **Notes**: always update NOTES.md (status, decisions, known issues) and
   add a line to CHANGELOG.md under "Unreleased".
+- **LTspice format**: never invent format details. Anything the parser
+  assumes must be checked on a real file in samples/ (generate it with
+  `LTspice.exe -b`, see samples/README.md), or be marked as unverified in a
+  comment with a test.
 - **Honesty**: do not claim features, tests or results that do not exist;
   list what was not tested.

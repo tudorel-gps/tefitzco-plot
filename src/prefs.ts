@@ -10,8 +10,7 @@ export interface Prefs {
   theme: ThemePref;
 }
 
-// TODO(template): use your tool's own key so tools on the same domain do not mix their data.
-export const PREFS_KEY = 'tefitzco-tool:prefs';
+export const PREFS_KEY = 'tefitzco-plot:prefs';
 
 export function loadPrefs(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Prefs {
   try {

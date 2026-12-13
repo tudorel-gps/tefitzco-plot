@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: Report a security problem privately
-    url: https://github.com/tudorel-gps/tool-template/security/policy
+    url: https://github.com/tudorel-gps/tefitzco-plot/security/policy
     about: Please do not report security problems in public issues. See SECURITY.md.
