@@ -29,6 +29,8 @@ export interface Series {
   /** Point range [start, end) to draw: one .step run, or everything. */
   start: number;
   end: number;
+  /** The sweep variable (time, frequency, DC source) of each point: cursors are placed on it. */
+  param?: ArrayLike<number>;
 }
 
 export interface Panel {

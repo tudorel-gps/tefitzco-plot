@@ -14,6 +14,8 @@ netlists next to them. The tests in `tests/raw.test.ts` read every file.
 | `rc_step.log` | written by LTspice with `rc_step.raw` | the `.step` values (they are not in the .raw file) |
 | `divider_dc.raw`, `divider_dc_ascii.raw` | `-b` / `-b -ascii` | `.dc V1 0 5 0.01`, 1 kΩ/2 kΩ divider and a diode |
 | `divider_op.raw` | `-b` | `.op`, 9 V across 1 kΩ + 2 kΩ |
+| `rlc_bandpass.raw` | `-b` | series RLC, output across R (10 mH, 1 µF, 100 Ω): two −3 dB points |
+| `loop3.raw` | `-b` | loop gain 100 / ((1 + jf/1k)(1 + jf/10k)(1 + jf/100k)), buffered RC poles: gain and phase margins |
 
 Two edits after LTspice wrote them, both outside the data:
 

@@ -2,6 +2,7 @@
 // Pure functions: no DOM, tested on the real sample files.
 
 import { PALETTE, type Series } from '../plot/chart';
+import { interpAt } from '../analysis/interp';
 import { magDb, unwrapPhaseDeg, type RawData } from '../raw/parse';
 
 /** What a file is shown as. */
@@ -45,6 +46,11 @@ export interface ViewState {
   yAxes: Record<string, AxisSetting>;
   grid: boolean;
   minorGrid: boolean;
+  /**
+   * Cursors A and B, as values of the sweep variable (time, frequency, DC
+   * source), also in X-Y mode, where they mark a point of each curve.
+   */
+  cursors: [number | null, number | null];
   /** The signals of each plot, as variable indexes. */
   panels: number[][];
   /** The plot the signal list edits. */
@@ -76,7 +82,17 @@ export function initialState(d: RawData): ViewState {
   // X-Y default: the first signal that is not plotted (e.g. V(in) against V(out)).
   const xVar = signalIndexes(d).find((i) => !sel.includes(i)) ?? 0;
   const mode = modes[0] ?? 'stack';
-  return { mode, xAxis: { range: null, log: mode === 'bode' }, yAxes: {}, grid: true, minorGrid: true, panels: [sel], active: 0, xVar };
+  return {
+    mode,
+    xAxis: { range: null, log: mode === 'bode' },
+    yAxes: {},
+    grid: true,
+    minorGrid: true,
+    cursors: [null, null],
+    panels: [sel],
+    active: 0,
+    xVar,
+  };
 }
 
 /** Change the view mode; the x axis starts again automatic (and log for Bode). */
@@ -165,6 +181,8 @@ export function phaseDegUnwrapped(d: RawData, v: number): Float64Array {
 export interface PanelModel {
   /** Key of its y-axis setting in ViewState.yAxes. */
   key: string;
+  /** In Bode mode: which half of the pair this plot is. */
+  part?: 'mag' | 'phase';
   series: Series[];
   yTitle: string;
   yUnit: string;
@@ -173,6 +191,10 @@ export interface PanelModel {
 }
 
 export interface FigureModel {
+  /** The sweep variable cursors are placed on, and whether to interpolate it in log10 (frequency). */
+  paramName: string;
+  paramUnit: string;
+  paramLog: boolean;
   panels: PanelModel[];
   xLog: boolean;
   xRange: [number, number] | null;
@@ -217,23 +239,23 @@ export function buildFigure(d: RawData, s: ViewState, words: FigureWords): Figur
       d.runs.forEach((r, k) => {
         const color = PALETTE[(stepped ? k + si * d.runs.length : si) % PALETTE.length];
         const name = d.variables[v].name;
-        out.push({ label: stepped ? `${name} ${r.label ?? words.runLabel(k + 1)}` : name, color, x, y, start: r.start, end: r.end });
+        out.push({ label: stepped ? `${name} ${r.label ?? words.runLabel(k + 1)}` : name, color, x, y, start: r.start, end: r.end, param: d.re[0] });
       });
     });
     return out;
   };
 
   const panels: PanelModel[] = [];
-  const panel = (key: string, series: Series[], yTitle: string, yUnit: string): PanelModel => {
+  const panel = (key: string, series: Series[], yTitle: string, yUnit: string, part?: 'mag' | 'phase'): PanelModel => {
     const a = s.yAxes[key] ?? { range: null, log: false };
-    return { key, series, yTitle, yUnit, yRange: a.range, yLog: a.log && logAllowed(yUnit) && hasPositive(series, 'y') };
+    return { key, part, series, yTitle, yUnit, yRange: a.range, yLog: a.log && logAllowed(yUnit) && hasPositive(series, 'y') };
   };
   s.panels.forEach((signals, k) => {
     if (signals.length === 0) return;
     const names = join(signals.map((v) => d.variables[v].name));
     if (s.mode === 'bode') {
-      panels.push(panel(`${k}:mag`, lines(signals, 'mag'), `${names} ${words.magnitude}`, 'dB'));
-      panels.push(panel(`${k}:phase`, lines(signals, 'phase'), `${names} ${words.phase}`, '°'));
+      panels.push(panel(`${k}:mag`, lines(signals, 'mag'), `${names} ${words.magnitude}`, 'dB', 'mag'));
+      panels.push(panel(`${k}:phase`, lines(signals, 'phase'), `${names} ${words.phase}`, '°', 'phase'));
     } else {
       const units = new Set(signals.map((v) => d.variables[v].unit));
       panels.push(panel(String(k), lines(signals, 'value'), names, units.size === 1 ? [...units][0] : ''));
@@ -241,6 +263,9 @@ export function buildFigure(d: RawData, s: ViewState, words: FigureWords): Figur
   });
   const all = panels.flatMap((p) => p.series);
   return {
+    paramName: d.variables[0].name,
+    paramUnit: d.variables[0].unit,
+    paramLog: s.mode === 'bode',
     panels,
     xLog: s.xAxis.log && hasPositive(all, 'x'),
     xRange: s.xAxis.range,
@@ -259,4 +284,60 @@ export function hasPositive(series: Series[], axis: 'x' | 'y'): boolean {
     for (let i = sr.start; i < sr.end; i++) if (a[i] > 0) return true;
   }
   return false;
+}
+
+/** A value of a series at a cursor (on its sweep variable), by interpolation on the full data. */
+export function valueAt(sr: Series, c: number, logParam: boolean, what: 'x' | 'y' = 'y'): number {
+  const p = sr.param ?? sr.x;
+  return interpAt(p, what === 'y' ? sr.y : sr.x, sr.start, sr.end, c, logParam);
+}
+
+export interface ReadoutRow {
+  label: string;
+  unit: string;
+  color: string;
+  a: number;
+  b: number;
+  /** b − a (NaN when a cursor is missing). */
+  delta: number;
+}
+
+export interface Readout {
+  /** The sweep variable at A and B, Δ, and 1/Δ when it is a time (a frequency, in Hz). */
+  param: { name: string; unit: string; a: number; b: number; delta: number; inverse: number };
+  rows: ReadoutRow[];
+}
+
+/**
+ * What the cursors read: the sweep variable at A and B, and every plotted
+ * line there (X-Y: also the x signal). NaN where a cursor is not placed or
+ * lies outside a line's run.
+ */
+export function readout(f: FigureModel, s: ViewState, words: { x: string; magnitude: string; phase: string }): Readout {
+  const [ca, cb] = s.cursors;
+  const at = (sr: Series, c: number | null, what: 'x' | 'y' = 'y') => (c === null ? Number.NaN : valueAt(sr, c, f.paramLog, what));
+  const a = ca ?? Number.NaN;
+  const b = cb ?? Number.NaN;
+  const delta = b - a;
+  const rows: ReadoutRow[] = [];
+  const push = (label: string, unit: string, color: string, va: number, vb: number) =>
+    rows.push({ label, unit, color, a: va, b: vb, delta: vb - va });
+  if (f.xy) {
+    // The x signal at each cursor, once per run (first plot's lines carry the runs).
+    const first = f.panels[0]?.series ?? [];
+    const runs = new Map<string, Series>();
+    for (const sr of first) runs.set(`${sr.start}`, sr);
+    for (const sr of runs.values()) {
+      const runText = sr.label.includes(' ') ? sr.label.slice(sr.label.indexOf(' ')) : '';
+      push(`${words.x}: ${f.xTitle}${runText}`, f.xUnit, sr.color, at(sr, ca, 'x'), at(sr, cb, 'x'));
+    }
+  }
+  for (const p of f.panels) {
+    const part = p.part === 'mag' ? ` (${words.magnitude})` : p.part === 'phase' ? ` (${words.phase})` : '';
+    for (const sr of p.series) push(sr.label + part, p.yUnit, sr.color, at(sr, ca), at(sr, cb));
+  }
+  return {
+    param: { name: f.paramName, unit: f.paramUnit, a, b, delta, inverse: f.paramUnit === 's' ? 1 / Math.abs(delta) : Number.NaN },
+    rows,
+  };
 }

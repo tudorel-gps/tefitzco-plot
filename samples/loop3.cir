@@ -1,0 +1,14 @@
+* Loop gain of three poles: T(f) = 100 / ((1+jf/1k)(1+jf/10k)(1+jf/100k))
+* Each pole is an RC (R = 1k) after an ideal buffer, so the poles do not interact.
+V1 in 0 AC 1
+E1 n1 0 in 0 100
+R1 n1 p1 1k
+C1 p1 0 159.1549n
+E2 n2 0 p1 0 1
+R2 n2 p2 1k
+C2 p2 0 15.91549n
+E3 n3 0 p2 0 1
+R3 n3 out 1k
+C3 out 0 1.591549n
+.ac dec 100 1 10Meg
+.end

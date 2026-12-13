@@ -22,6 +22,7 @@ import {
   setMode,
   setXVar,
   yAxisOf,
+  readout,
 } from '../src/ui/view';
 
 const buf = (name: string) => {
@@ -87,6 +88,7 @@ describe('plot model', () => {
       yAxes: {},
       grid: true,
       minorGrid: true,
+      cursors: [null, null],
       panels: [[2]],
       active: 0,
       xVar: 1,
@@ -221,5 +223,76 @@ describe('plot model', () => {
     expect(new Set(m.series.map((s) => s.color)).size).toBe(3);
     // Without the .log: numbered runs.
     expect(buildFigure(load('rc_step.raw'), initialState(load('rc_step.raw')), words).panels[0].series[1].label).toBe('V(out) run 2');
+  });
+});
+
+describe('cursor readout (full data, interpolated)', () => {
+  const rw = { x: 'x', magnitude: 'magnitude', phase: 'phase' };
+
+  it('transient: A at 1 ms, B at 2 ms on the RC charge', () => {
+    // V(out) = 5·(1 − e^(−t/1 ms)): 3.16060 V at 1 ms, 4.32332 V at 2 ms, Δ = 1.16272 V.
+    // Δt = 1 ms, so 1/Δt = 1 kHz.
+    const d = load('rc_tran.raw');
+    const s = initialState(d);
+    s.cursors = [1e-3, 2e-3];
+    const r = readout(buildFigure(d, s, words), s, rw);
+    expect(r.param).toMatchObject({ name: 'time', unit: 's', a: 1e-3, b: 2e-3 });
+    expect(r.param.delta).toBeCloseTo(1e-3, 15);
+    expect(r.param.inverse).toBeCloseTo(1000, 9);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({ label: 'V(out)', unit: 'V' });
+    expect(r.rows[0].a).toBeCloseTo(3.1606, 3);
+    expect(r.rows[0].b).toBeCloseTo(4.32332, 3);
+    expect(r.rows[0].delta).toBeCloseTo(1.16272, 3);
+  });
+
+  it('one cursor only: the other values are NaN', () => {
+    const d = load('rc_tran.raw');
+    const s = initialState(d);
+    s.cursors = [1e-3, null];
+    const r = readout(buildFigure(d, s, words), s, rw);
+    expect(r.rows[0].a).toBeCloseTo(3.1606, 3);
+    expect(r.rows[0].b).toBeNaN();
+    expect(r.param.inverse).toBeNaN();
+  });
+
+  it('.step: each run read separately', () => {
+    // At t = 1 ms with τ = R·1 µF: 5·(1 − e^(−1/τ[ms])) = 3.16060 (1k), 1.96735 (2k), 0.90635 (5k) V.
+    const r0 = loadFiles({ raw: buf('rc_step.raw'), log: buf('rc_step.log') });
+    if (!r0.ok) throw new Error(r0.code);
+    const s = initialState(r0.data);
+    s.cursors = [1e-3, null];
+    const r = readout(buildFigure(r0.data, s, words), s, rw);
+    expect(r.rows.map((x) => x.label)).toEqual(['V(out) r=1000', 'V(out) r=2000', 'V(out) r=5000']);
+    [3.1606, 1.96735, 0.90635].forEach((v, i) => expect(r.rows[i].a).toBeCloseTo(v, 3));
+  });
+
+  it('Bode: magnitude and phase at fc = 159.155 Hz (−3.01 dB, −45°); no 1/Δ for frequencies', () => {
+    const d = load('rc_ac.raw');
+    const s = initialState(d);
+    s.cursors = [159.155, 1591.55];
+    const r = readout(buildFigure(d, s, words), s, rw);
+    expect(r.rows.map((x) => [x.label, x.unit])).toEqual([
+      ['V(out) (magnitude)', 'dB'],
+      ['V(out) (phase)', '°'],
+    ]);
+    expect(r.rows[0].a).toBeCloseTo(-3.0103, 2);
+    expect(r.rows[1].a).toBeCloseTo(-45, 1);
+    // At 10·fc: −10·log10(1 + 100) = −20.043 dB, −atan(10) = −84.29°.
+    expect(r.rows[0].b).toBeCloseTo(-20.043, 2);
+    expect(r.rows[1].b).toBeCloseTo(-84.29, 1);
+    expect(r.param.inverse).toBeNaN();
+  });
+
+  it('X-Y: the cursor marks a point of the sweep; the x signal is read too', () => {
+    // DC sweep at V1 = 0.3 V: V(in) = 0.3 V, V(out) = 0.3·2k/3k = 0.2 V (the diode is still off).
+    const d = load('divider_dc.raw');
+    const s = initialState(d);
+    setMode(s, 'xy');
+    s.cursors = [0.3, null];
+    const r = readout(buildFigure(d, s, words), s, rw);
+    expect(r.rows.map((x) => x.label)).toEqual(['x: V(in)', 'V(out)']);
+    expect(r.rows[0].a).toBeCloseTo(0.3, 6);
+    expect(r.rows[1].a).toBeCloseTo(0.2, 3);
   });
 });

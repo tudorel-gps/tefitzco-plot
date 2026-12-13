@@ -1,0 +1,8 @@
+* Series RLC band-pass, output across R: L = 10 mH, C = 1 uF, R = 100 ohm
+* f0 = 1/(2*pi*sqrt(LC)) = 1591.55 Hz, bandwidth = R/(2*pi*L) = 1591.55 Hz
+V1 in 0 AC 1
+L1 in a 10m
+C1 a out 1u
+R1 out 0 100
+.ac dec 100 10 1Meg
+.end
