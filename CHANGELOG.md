@@ -8,6 +8,8 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Quality pass: README deploy steps, AGENTS file map and CSP rule, test
+  that README, footer and `REPO_URL` agree.
 - Stage 1: parser for LTspice .raw files (`src/raw/parse.ts`): binary
   (UTF-16LE header) and ASCII; real, complex and double data; FastAccess
   layout; transient, AC, DC sweep and operating point; `.step` runs, with

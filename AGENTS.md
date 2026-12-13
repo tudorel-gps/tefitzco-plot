@@ -9,12 +9,30 @@ does not fit measurements (that is the lab tool) and does not calculate with
 units (that is calc); data moves between the tools as CSV. Read **NOTES.md
 first**: it has the status, the design decisions and the known issues.
 
+## Where things are
+
+- `src/raw/`: the .raw/.log reader (`parse.ts`), run in a Web Worker
+  (`worker.ts`, `client.ts`, `protocol.ts`).
+- `src/plot/`: the SVG figure (`chart.ts`), axis ticks and number formats
+  (`ticks.ts`), decimation for large files (`decimate.ts`).
+- `src/analysis/`: interpolation and crossings, Bode readings (−3 dB,
+  margins), measurements (min, max, mean, RMS, frequency).
+- `src/ui/view.ts`: the view state and how it becomes a figure (no DOM);
+  `src/main.ts`: the page (DOM, events).
+- `src/export/files.ts`: SVG, SVG for PDF and CSV text.
+- `src/i18n.ts`: every visible string, EN and RO. `src/site.ts`: links.
+- `samples/`: real LTspice files and how they were made; `tests/` uses them.
+
 ## Rules
 
 - **MIT**: everything added must be compatible with the MIT license. Do not
   copy code, text, UI or symbols from other products. New runtime
   dependencies need a reason; they go into the license notices
   (`npm run licenses`).
+- **CSP**: no inline scripts or styles, no `style` attributes in HTML or
+  `innerHTML`; set styles through `element.style` (CSSOM), which the policy
+  allows. Check with `npm run build && npm run preview`: the preview sends
+  the same headers.
 - **Privacy**: no tracking, no analytics, no cookies, no accounts, no
   external requests (CDNs, fonts, APIs). Data stays in the browser. Keep
   `public/_headers` strict.

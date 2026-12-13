@@ -46,9 +46,18 @@ purpose: no fits of measurements (lab tool), no calculations with units
   degrees shown with two decimals in the tables.
 - **Stage 9** (done): exports: SVG, PNG 2×/4×, SVG for PDF (size in mm),
   copy the image (PNG 2×), CSV of the data in view.
-- **Next** (waiting for the owner's go-ahead): opening the text/CSV files
-  that LTspice's waveform viewer exports, then the final quality pass
-  (CSP review, README deploy steps, notices, AGENTS).
+- **Quality pass** (done): README deploy steps for Cloudflare Pages and a
+  test that README, footer and `REPO_URL` name the same repository; AGENTS
+  file map and CSP rule; built site checked for inline code (none); the
+  page checked in `vite preview` with the real headers (two samples, no
+  console errors, every visible control has a label). No runtime
+  dependencies, so the third-party notice says so.
+- **Not done: the waveform-viewer text export** (File → Export data as
+  text). Its exact format must come from real files, and none could be
+  made: LTspice runs with administrator rights on this computer, so it
+  cannot be driven from the assistant, and batch mode (`-b`) does not
+  write that export. Needed: 2–3 files exported by hand (transient, AC,
+  .step) in samples/.
 
 ### What exists
 
@@ -287,5 +296,6 @@ npm run preview
 
 ## What is next
 
-- Open the waveform-viewer text/CSV export of LTspice (File → Export data
-  as text), then the final quality pass.
+- Open the waveform-viewer text export of LTspice, once real exported
+  files are in samples/ (see Status).
+- Before publishing: test in Firefox, Safari and on a phone.

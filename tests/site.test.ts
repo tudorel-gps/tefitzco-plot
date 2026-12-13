@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import html from '../index.html?raw';
+import readme from '../README.md?raw';
 import { CALC_URL, LAB_URL, REPO_URL } from '../src/site';
 
 describe('footer', () => {
   it('links to REPO_URL (the copy in index.html must match the constant)', () => {
     expect(/id="github-link" href="([^"]+)"/.exec(html)?.[1]).toBe(REPO_URL);
+  });
+
+  it('README names the same repository', () => {
+    expect(readme).toContain(REPO_URL);
+    expect(readme).toContain('`REPO_URL` in `src/site.ts`');
   });
 
   it('has the standard Tefitzco footer', () => {

@@ -87,12 +87,55 @@ npm run build      # license notices, type check, production build into dist/
 npm run preview    # serve dist/, http://localhost:4173
 ```
 
-## Deploy (Cloudflare Pages)
+## Deploying on Cloudflare Pages
 
-Build command `npm run build`, output directory `dist`, environment variable
-`NODE_VERSION` = `22`; custom domain plot.tefitzco.com. `public/_headers`
-sets the Content Security Policy.
+It is a static site, so any static host works. On Cloudflare Pages
+(dashboard names as of December 2026):
 
-## License
+1. In the Cloudflare dashboard: **Workers & Pages → Create → Pages →
+   Connect to Git**, and pick the repository.
+2. Build settings: framework preset **None** (or Vite), build command
+   `npm run build`, build output directory `dist`, environment variable
+   `NODE_VERSION` = `22`.
+3. Save and deploy. Every push to `main` deploys again; other branches get
+   preview URLs.
+4. Custom domain **plot.tefitzco.com**: in the Pages project, **Custom
+   domains → Set up a custom domain**, enter `plot.tefitzco.com`, and
+   confirm. If `tefitzco.com` uses Cloudflare DNS the record is added for
+   you; otherwise add a `CNAME` record `plot` → `<project>.pages.dev`.
+5. Check the result: the page loads, a sample opens, and the response has
+   the `Content-Security-Policy` header (browser developer tools → Network
+   → the page → Headers).
 
-MIT, see [LICENSE](LICENSE). Made by Tefitzco · contact@tefitzco.com
+`public/_headers` sets security headers (including a Content Security
+Policy) that Cloudflare Pages applies; other hosts ignore the file. The
+policy allows only the site itself: no CDNs, no external fonts, no
+analytics. `npm run preview` serves `dist/` with the same headers, so a
+policy problem shows up there before deploying.
+
+### The GitHub link
+
+The footer's "Source code on GitHub" link comes from one constant,
+`REPO_URL` in `src/site.ts`. **It must match the real repository name**: if
+the repository is renamed, moved to another account or organization, or you
+deploy a fork, change it there, in the copy in `index.html` and in this
+README (a test checks that the three agree): currently
+https://github.com/tudorel-gps/tefitzco-plot (private until published).
+
+## Contributing
+
+Bug reports, translations and pull requests are welcome. Please read
+[CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+A plot that shows a wrong value, or a .raw file that does not open, is the
+most valuable bug report: attach the file (or the circuit that makes it) if
+you can. Security issues: see [SECURITY.md](SECURITY.md). Changes are
+listed in [CHANGELOG.md](CHANGELOG.md).
+
+## License and third-party notices
+
+MIT, see [LICENSE](LICENSE). The built site carries `LICENSE.txt` and
+`THIRD_PARTY_LICENSES.txt` (made by `npm run licenses` from the runtime
+dependencies; there are none at the moment, so it says so). LTspice is a
+product of Analog Devices; this tool is not made by or affiliated with
+Analog Devices and only reads the files LTspice writes. Made by Tefitzco ·
+contact@tefitzco.com
