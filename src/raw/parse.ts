@@ -290,7 +290,7 @@ function readBinary(
     if (fast) throw new RawParseError('fastaccessTruncated', `${data.length} of ${expected} bytes`);
     n = Math.floor(data.length / pointBytes);
     if (n === 0) throw new RawParseError('noData');
-    warnings.push({ code: 'truncated', detail: `${n} of ${nPoints}` });
+    warnings.push({ code: 'truncated', detail: `${n}/${nPoints}` });
   } else if (data.length > expected) {
     warnings.push({ code: 'tooLong', detail: `${data.length - expected} extra bytes` });
   }
@@ -367,7 +367,7 @@ function readAscii(text: string, nVars: number, nPoints: number, complex: boolea
   }
   if (n === 0) throw new RawParseError('noData');
   if (n < nPoints) {
-    warnings.push({ code: 'truncated', detail: `${n} of ${nPoints}` });
+    warnings.push({ code: 'truncated', detail: `${n}/${nPoints}` });
     for (let v = 0; v < nVars; v++) {
       re[v] = re[v].slice(0, n);
       if (im) im[v] = im[v].slice(0, n);

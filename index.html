@@ -38,6 +38,37 @@
     <main id="content" tabindex="-1">
       <p class="role" data-i18n="role">Tefitzco Plot does one thing: it turns LTspice simulation results (.raw files) into clean plots for reports.</p>
       <p class="status" data-i18n="status">In development.</p>
+
+      <section class="open" id="drop-zone" aria-labelledby="drop-title">
+        <h2 id="drop-title" data-i18n="dropTitle">Open an LTspice .raw file</h2>
+        <p>
+          <span data-i18n="dropHint">Drop it anywhere on the page, or</span>
+          <label class="button" for="file-input"><span data-i18n="chooseFiles">choose files</span></label>
+          <input id="file-input" class="visually-hidden" type="file" accept=".raw,.log" multiple />
+        </p>
+        <p class="hint" data-i18n="dropLogHint">For a .step simulation, add its .log file too.</p>
+        <p class="hint" data-i18n="dropPrivacy">The file is read in your browser and never uploaded.</p>
+        <p id="file-status" class="file-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <div class="workspace" id="workspace" hidden>
+        <aside class="signals" aria-labelledby="signals-title">
+          <h2 id="signals-title" data-i18n="signals">Signals</h2>
+          <input id="signal-search" type="search" autocomplete="off" data-i18n-placeholder="searchSignals" data-i18n-label="searchSignals" />
+          <ul id="signal-list" class="signal-list"></ul>
+          <p id="no-match" class="hint" data-i18n="noMatch" hidden>No signal matches.</p>
+        </aside>
+        <section class="plot-area" aria-live="polite">
+          <div id="plot" class="plot"></div>
+          <p id="plot-empty" class="hint" data-i18n="chooseSignal" hidden>Tick a signal on the left to plot it.</p>
+          <table id="op-table" class="op-table" hidden>
+            <caption data-i18n="opTitle">Operating point</caption>
+            <thead><tr><th scope="col" data-i18n="opQuantity">Quantity</th><th scope="col" data-i18n="opValue">Value</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </section>
+      </div>
+
       <section class="see-also" aria-labelledby="see-also-title">
         <h2 id="see-also-title" data-i18n="seeAlso">See also</h2>
         <ul>

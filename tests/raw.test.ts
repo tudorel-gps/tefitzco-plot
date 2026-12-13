@@ -251,7 +251,7 @@ describe('files we cannot read give a coded error', () => {
     const cut = full.subarray(0, full.length - 28 * 1000 - 5); // 1000 points and a bit fewer
     const d = parseRaw(cut);
     expect(d.numPoints).toBe(5024 - 1001);
-    expect(d.warnings).toEqual([{ code: 'truncated', detail: '4023 of 5024' }]);
+    expect(d.warnings).toEqual([{ code: 'truncated', detail: '4023/5024' }]);
   });
 
   it('a FastAccess file cut short is refused (its columns would be incomplete)', () => {

@@ -15,6 +15,12 @@ uses [Semantic Versioning](https://semver.org/).
   cannot be read; a binary file cut short keeps its complete points.
 - Real sample files generated with LTspice 26.1.1 (`samples/`) and tests on
   every one: RC charge at t = RC (63.2 %), RC low-pass at fc (−3.01 dB, −45°).
+- Stage 2: open files by drop or picker (parsed in a Web Worker), signal
+  list with search, SVG plot for transient, DC and AC (magnitude in dB, log
+  frequency), .step runs in colour with parameter values in the legend,
+  table for .op, translated error messages, SI-prefix axes, min/max
+  decimation for files with a million points.
+- `npm run preview` applies the CSP from `public/_headers`.
 - Front page: the tool's role, "See also" links to Tefitzco Calc and the lab
   data plotter.
 

@@ -19,8 +19,13 @@ purpose: no fits of measurements (lab tool), no calculations with units
 - **Stage 0** (done): created from tool-template; name, links, role,
   "See also".
 - **Stage 1** (done): .raw parser with tests on real LTspice files.
-- **Stage 2** (next, waiting for the owner's go-ahead): parsing in a Web
-  Worker, file drop, signal list with search, first SVG plot.
+- **Stage 2** (done): parsing in a Web Worker, file drop / picker (with the
+  .log for .step values), signal list with search, first SVG plot (time,
+  DC sweep, AC magnitude in dB on a log axis), .step runs in colour with
+  their parameter in the legend, table of values for .op, translated error
+  messages, min/max decimation.
+- **Stage 3** (next, waiting for the owner's go-ahead): Bode with phase,
+  X-Y, stacked plots with a shared x axis.
 - Later stages, in the order of the specification: Bode / DC / X-Y plots,
   stacked plots with a shared axis, axes (auto/manual, lin/log, SI
   prefixes, grids), two cursors and −3 dB / margins, measurements panel,
@@ -38,7 +43,18 @@ purpose: no fits of measurements (lab tool), no calculations with units
 - `samples/`: real LTspice 26.1.1 files and their netlists (see
   samples/README.md).
 - `tests/raw.test.ts`: every sample, values worked out by hand.
-- `src/main.ts`, `index.html`: the front page (role, status, See also).
+- `src/raw/protocol.ts` (`loadFiles`: parse + .step labels, returns a
+  result or an error code), `src/raw/worker.ts`, `src/raw/client.ts`
+  (request ids; buffers are moved, not copied; main-thread fallback if a
+  Worker cannot start).
+- `src/plot/ticks.ts`: nice linear ticks, decades, SI prefixes, decimal
+  separator per language, real minus sign.
+- `src/plot/decimate.ts`: min/max decimation (≤ 4 points per pixel column).
+- `src/plot/chart.ts`: the SVG chart (white background, real text,
+  Okabe–Ito palette, grid, minor grid on log axes, legend, clip path).
+- `src/ui/view.ts`: plot kind, signal list, default choice, search, lines
+  and colours per run. Pure functions, tested on the samples.
+- `src/main.ts`, `index.html`: page wiring (files, list, plot, op table).
 
 ### How to run
 
@@ -75,22 +91,41 @@ npm run preview
 - **Sample files** are stored with `-text` in .gitattributes so the CRLF
   ASCII files stay byte-exact. Their `Title:` line was shortened to remove a
   local path.
+- **Chart on white in both themes**: the plot is what goes into the report,
+  so it looks the same on screen and on paper.
+- **Axis prefix**: a linear axis uses one SI prefix for all its ticks,
+  shown in the axis title ("time (ms)"); dB, °, % never take a prefix.
+  Romanian uses a decimal comma.
+- **Colours**: per signal when there is one run; per run when the file is
+  stepped, so each run keeps its colour.
+- **AC files** show the magnitude in dB for now; the phase comes with the
+  Bode plot in stage 3.
+- **`npm run preview` sends the headers of `public/_headers`**
+  (vite.config.ts), so the CSP is tested locally; the Worker is a separate
+  same-origin script, allowed by `script-src 'self'`.
 - **Tests read files with node:fs**; the Node types are referenced only in
   the test file, so `src/` cannot use Node APIs by mistake.
 
 ## Known issues
 
-- The parser is not yet used by the page: there is no file input.
+- The legend sits top right inside the plot and can cover the lines
+  (e.g. charging curves); placement options come with report styling.
+- No zoom yet; the plot always shows the whole file.
+- Some error details (damaged header) are short English technical texts
+  inside the translated message.
 - Not tested on real files: noise and transfer-function analyses, `.step`
   in AC or DC analyses, stepped FastAccess files, `.raw` files over a few
   hundred kB (the largest sample is 0.9 MB), files from LTspice versions
   other than 26.1.1, LTspice for macOS.
-- Not tested in browsers other than the Claude desktop preview (Chromium):
-  Firefox, Safari and phones are untested. The front page was checked in
-  English/Romanian and light/dark.
+- Checked in the Claude desktop preview (Chromium) under the real CSP:
+  all samples, a cut file, a non-.raw file named .raw, search, keyboard
+  (Tab/Space on the list), a 375 px wide viewport, English/Romanian,
+  light/dark, and a 28 MB LTspice file with 1,000,018 points (load and
+  first plot 166 ms, redraw 58 ms). Firefox, Safari and real phones are
+  untested; real drag and drop with the mouse was simulated with a
+  DataTransfer, not done by hand.
 
 ## What is next
 
-- Stage 2: Web Worker wrapper around `parseRaw`, translated error messages
-  for each `RawIssueCode`, drag-and-drop, signal list with search, first
-  time-domain plot.
+- Stage 3: Bode (dB and phase vs log frequency), X-Y, several stacked
+  plots with a shared x axis, each with its own y axis and units.

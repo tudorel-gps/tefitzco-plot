@@ -5,15 +5,27 @@ files) into clean plots for reports. Free, open source (MIT), and entirely in
 your browser: files never leave your computer. Planned address:
 **plot.tefitzco.com**.
 
-> **Status: in development, stage 1 of several.** The .raw parser is done and
-> tested on real LTspice files. There is no file picker or plot yet. See
-> [NOTES.md](NOTES.md) for the plan.
+> **Status: in development, stage 2 of several.** Open a .raw file (and its
+> .log for .step values), pick signals from a searchable list and plot them.
+> Bode phase, cursors, measurements, styling and exports are not there yet.
+> See [NOTES.md](NOTES.md) for the plan.
+
+## Usage
+
+1. Drop an LTspice `.raw` file anywhere on the page, or press **choose
+   files**. For a `.step` simulation, select the `.log` file too.
+2. Tick signals in the list (the search box filters it). Transient and DC
+   files plot the values; AC files plot the magnitude in dB on a
+   logarithmic frequency axis; `.op` files show a table.
+
+Large files are fine: the file is parsed in a background worker and lines
+are drawn from at most four points per pixel column, peaks kept.
 
 See also: [Tefitzco Calc](https://calc.tefitzco.com) (calculations with
 units) and the [lab data plotter](https://lab.tefitzco.com) (plots and fits
 of measurements). The tools exchange data as CSV files.
 
-## Supported files (parser, stage 1)
+## Supported files
 
 LTspice `.raw` files:
 
