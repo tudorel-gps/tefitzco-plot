@@ -1140,3 +1140,13 @@ themeEl.addEventListener('change', () => {
 });
 
 render();
+
+// ---- offline (PWA) ---------------------------------------------------------------------------
+// The service worker (written by the build, see src/pwa.ts) keeps every file
+// of the app, so it opens and works without a connection after the first
+// visit. Only in the built site: in development the files change all the time.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {
+    // No offline copy (private window, blocked storage): the page still works online.
+  });
+}

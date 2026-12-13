@@ -52,6 +52,14 @@ purpose: no fits of measurements (lab tool), no calculations with units
   page checked in `vite preview` with the real headers (two samples, no
   console errors, every visible control has a label). No runtime
   dependencies, so the third-party notice says so.
+- **Family and launch prep** (done): the page states the role, what Plot
+  does not do and the chain filters → plot → lab → calc (EN/RO); README
+  "Role in the ecosystem"; the CSV export starts with three `#` comment
+  lines (source file, x range) in the shared format of tefitzco-calc's
+  docs/CSV-FORMAT.md, read by Lab (column choice) and Calc (`d = csv`);
+  works offline after the first visit (manifest, icons, a service worker
+  written by the build, the same approach as Calc). Ready to publish; not
+  online yet.
 - **Not done: the waveform-viewer text export** (File → Export data as
   text). Its exact format must come from real files, and none could be
   made: LTspice runs with administrator rights on this computer, so it
@@ -238,6 +246,17 @@ npm run preview
 - **`npm run preview` sends the headers of `public/_headers`**
   (vite.config.ts), so the CSP is tested locally; the Worker is a separate
   same-origin script, allowed by `script-src 'self'`.
+- **Offline (PWA)**: `src/pwa.ts` and the `serviceWorker()` plugin in
+  vite.config.ts, copied from Calc: install stores every built file in a
+  cache named after the build; pages come from the network first (a new
+  version shows at once), the stored index.html offline; other files from
+  the cache first (their names carry a hash). `/sw.js` is served with
+  `Cache-Control: no-cache`. Not verified offline in a real browser: the
+  app's built-in browser pane loads a page's scripts around the service
+  worker (Calc, already live, behaves the same there); `tests/pwa.test.ts`
+  runs the worker against fakes of the browser's caches and fetch.
+- **Icons**: `scripts/icons.mjs` draws them (a sine wave on axes, Calc's
+  colours); the PNGs are committed.
 - **Tests read files with node:fs**; the Node types are referenced only in
   the test file, so `src/` cannot use Node APIs by mistake.
 

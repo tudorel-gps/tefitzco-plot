@@ -8,6 +8,12 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Family: the page states Plot's role, what it does not do and the chain
+  filters → plot → lab → calc; README "Role in the ecosystem".
+- CSV export starts with `#` comment lines (source, x range) in the shared
+  Tefitzco CSV format.
+- Works offline and can be installed as an app (manifest, icons, service
+  worker written by the build).
 - Quality pass: README deploy steps, AGENTS file map and CSP rule, test
   that README, footer and `REPO_URL` agree.
 - Stage 1: parser for LTspice .raw files (`src/raw/parse.ts`): binary
