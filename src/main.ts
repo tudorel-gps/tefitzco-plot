@@ -701,7 +701,7 @@ $('exp-copy').addEventListener('click', async () => {
 $('exp-csv').addEventListener('click', () => {
   if (!doc || !lastFigure || !lastLayout) return;
   const [x0, x1] = lastLayout.xRange;
-  const r = visibleCsv(doc.data, lastFigure, x0, x1);
+  const r = visibleCsv(doc.data, lastFigure, x0, x1, rawName());
   const name = exportName(rawName(), '.csv');
   download(new Blob([r.text], { type: 'text/csv' }), name);
   exportSaid(fill(w().expCsvSaved, { name, rows: r.rows, cols: r.columns }) + (r.rows > 1000 ? ` ${w().expCsvLong}` : ''));

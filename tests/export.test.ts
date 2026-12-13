@@ -12,7 +12,7 @@ const buf = (name: string) => {
 };
 const load = (name: string) => parseRaw(new Uint8Array(buf(name)));
 const words = { runLabel: (n: number) => `run ${n}`, magnitude: 'magnitude', phase: 'phase' };
-const rows = (text: string) => text.trim().split('\n');
+const rows = (text: string) => text.trim().split('\n').filter((l) => !l.startsWith('#'));
 
 describe('CSV cells and headers', () => {
   it('numbers: decimal point, chosen digits, empty for NaN', () => {
@@ -47,7 +47,13 @@ describe('CSV of the visible data (real files)', () => {
   it('transient, 1 to 2 ms: every simulated point in view, full data', () => {
     const d = load('rc_tran.raw');
     const f = buildFigure(d, initialState(d), words);
-    const r = visibleCsv(d, f, 1e-3, 2e-3);
+    const r = visibleCsv(d, f, 1e-3, 2e-3, 'rc_tran.raw');
+    expect(r.text.split('\n').slice(0, 3)).toEqual([
+      '# Tefitzco Plot export (plot.tefitzco.com)',
+      '# source: rc_tran.raw (Transient Analysis)',
+      '# range: time 0.001 to 0.002 s',
+    ]);
+    expect(visibleCsv(d, f, 0, 1, 'a\nb.raw').text.split('\n')[1]).toBe('# source: a b.raw (Transient Analysis)');
     const lines = rows(r.text);
     expect(lines[0]).toBe('time [s],V(out) [V]');
     const t = d.re[0];

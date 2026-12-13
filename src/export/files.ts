@@ -91,7 +91,18 @@ export interface CsvResult {
  * signal) is inside [x0, x1]. With .step, runs follow one another and the
  * first columns give the step parameter(s), or the run number.
  */
-export function visibleCsv(d: RawData, f: FigureModel, x0: number, x1: number): CsvResult {
+/** A comment line of the Tefitzco CSV format: one line, no control characters. */
+function csvComment(text: string): string {
+  const clean = [...text].map((ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? ' ' : ch)).join('');
+  return `# ${clean.replace(/ {2,}/g, ' ').trim()}`;
+}
+
+/**
+ * The data in view as a file in the Tefitzco CSV format (tefitzco-calc
+ * docs/CSV-FORMAT.md): comment lines, one `name [unit]` header row, comma,
+ * decimal point. `source` is the .raw file's name, for the comments.
+ */
+export function visibleCsv(d: RawData, f: FigureModel, x0: number, x1: number, source = ''): CsvResult {
   const stepped = d.runs.length > 1;
   // Precision of each source: the sweep variable, double-precision files,
   // ASCII files and complex values are float64; other columns float32.
@@ -136,7 +147,16 @@ export function visibleCsv(d: RawData, f: FigureModel, x0: number, x1: number): 
   if (xSig) header.push(csvHeader(f.autoXTitle, f.xUnit));
   for (const c of cols) header.push(c.header);
 
-  const lines = [header.join(',')];
+  const sweepName = d.variables[0].name;
+  const sweepUnit = d.variables[0].unit;
+  const rangeOf = f.xy ? f.autoXTitle : sweepName;
+  const rangeUnit = f.xy ? f.xUnit : sweepUnit;
+  const lines = [
+    csvComment('Tefitzco Plot export (plot.tefitzco.com)'),
+    csvComment(`source: ${source || 'LTspice .raw file'} (${d.plotname})`),
+    csvComment(`range: ${rangeOf} ${csvNumber(x0, 15)} to ${csvNumber(x1, 15)}${rangeUnit ? ` ${rangeUnit}` : ''}`),
+    header.join(','),
+  ];
   let rows = 0;
   runs.forEach((r, ri) => {
     const lead: string[] = stepped ? (named ? params[ri]!.map(([, v]) => csvNumber(v, 15)) : [String(r.k + 1)]) : [];
