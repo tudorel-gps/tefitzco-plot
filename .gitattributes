@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# LTspice output, kept byte for byte as LTspice wrote it (CRLF in the ASCII files).
+samples/** -text
