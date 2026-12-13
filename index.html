@@ -88,6 +88,17 @@
             </div>
             <p id="readout-note" class="hint" hidden></p>
           </section>
+          <section id="measure-panel" class="cursors" aria-labelledby="measure-title" hidden>
+            <h3 id="measure-title" data-i18n="measureTitle">Measurements</h3>
+            <p id="measure-window" class="hint"></p>
+            <div class="table-scroll">
+              <table class="readout" aria-labelledby="measure-title">
+                <thead id="measure-head"></thead>
+                <tbody id="measure-body"></tbody>
+              </table>
+            </div>
+            <p class="hint" data-i18n="measureNote">Mean and RMS are averages over time (the simulation time step is not constant). The frequency counts rising crossings of the middle level and needs at least one full period in view; it is not given over a frequency axis or a DC sweep.</p>
+          </section>
           <section id="bode-results" class="bode-results" aria-labelledby="bode-title" hidden>
             <h3 id="bode-title" data-i18n="bodeTitle">Read from the Bode plot</h3>
             <ul id="bode-list"></ul>

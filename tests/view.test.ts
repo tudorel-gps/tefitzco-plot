@@ -24,6 +24,7 @@ import {
   yAxisOf,
   readout,
   bodeSummary,
+  measurements,
 } from '../src/ui/view';
 
 const buf = (name: string) => {
@@ -318,5 +319,37 @@ describe('Bode summary', () => {
   it('not a Bode plot: nothing', () => {
     const d = load('rc_tran.raw');
     expect(bodeSummary(buildFigure(d, initialState(d), words))).toEqual([]);
+  });
+});
+
+describe('measurements panel model', () => {
+  const mw = { magnitude: 'magnitude', phase: 'phase' };
+  it('transient, zoomed to 0.5..2.5 ms of the RC charge: the window is what is measured', () => {
+    // V(out) = 5(1 − e^(−t/τ)), τ = 1 ms: min at 0.5 ms = 1.96735 V, max at 2.5 ms = 4.58958 V,
+    // mean = 5 − 5τ(e^(−0.5) − e^(−2.5))/2 ms = 3.68899 V.
+    const d = load('rc_tran.raw');
+    const s = initialState(d);
+    const rows = measurements(buildFigure(d, s, words), 0.5e-3, 2.5e-3, mw);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].overTime).toBe(true);
+    expect(rows[0].m.min).toBeCloseTo(1.96735, 3);
+    expect(rows[0].m.max).toBeCloseTo(4.58958, 3);
+    expect(rows[0].m.mean).toBeCloseTo(3.68899, 3);
+  });
+
+  it('Bode: magnitude and phase rows, not over time', () => {
+    const d = load('rc_ac.raw');
+    const rows = measurements(buildFigure(d, initialState(d), words), 1, 1e5, mw);
+    expect(rows.map((r) => [r.label, r.unit, r.overTime])).toEqual([
+      ['V(out) (magnitude)', 'dB', false],
+      ['V(out) (phase)', '°', false],
+    ]);
+  });
+
+  it('.step: one row per run', () => {
+    const r0 = loadFiles({ raw: buf('rc_step.raw'), log: buf('rc_step.log') });
+    if (!r0.ok) throw new Error(r0.code);
+    const rows = measurements(buildFigure(r0.data, initialState(r0.data), words), 0, 10e-3, mw);
+    expect(rows.map((r) => r.label)).toEqual(['V(out) r=1000', 'V(out) r=2000', 'V(out) r=5000']);
   });
 });

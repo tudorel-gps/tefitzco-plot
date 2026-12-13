@@ -24,6 +24,9 @@ uses [Semantic Versioning](https://semver.org/).
   axes; Bode plots (magnitude and unwrapped phase, phase ticks in steps of
   15/30/45/90°); X-Y plots with any signal as x, drawn fast even when the
   curve retraces itself a thousand times.
+- Stage 6: measurements panel over the visible range: min, max, p-p; over
+  time also mean and RMS (time-weighted) and frequency. New LTspice
+  sample: a sine and a pulse with known values.
 - Stage 5: cursors A and B (click, drag, or typed), values of every line
   at the cursors with B − A and 1/|Δt|; −3 dB points and loop-gain phase
   and gain margins under Bode plots. Double-click no longer resets the

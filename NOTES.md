@@ -35,10 +35,11 @@ purpose: no fits of measurements (lab tool), no calculations with units
   position), values of every line at A and B and B − A, 1/|Δt| for time;
   on Bode plots the −3 dB point(s) and, for a loop gain, phase and gain
   margins.
-- **Stage 6** (next, waiting for the owner's go-ahead): measurements panel
-  (min, max, p-p, mean, RMS, frequency) over the visible range.
-- Later stages, in the order of the specification: measurements panel,
-  .step colours and legend, report styling, exports (SVG, PNG 2x/4x,
+- **Stage 6** (done): measurements panel: min, max, p-p of every line over
+  the visible range; over time also mean, RMS and frequency.
+- **Stage 7** (next, waiting for the owner's go-ahead): .step colours and
+  legend (mostly done in stage 2: check what is missing).
+- Later stages, in the order of the specification: .step colours and legend, report styling, exports (SVG, PNG 2x/4x,
   PDF-friendly SVG, clipboard, CSV of the visible data), min/max decimation
   for 1M+ points, the LTspice waveform-viewer text export.
 
@@ -149,6 +150,17 @@ npm run preview
   falls through 0 dB; gain margin = −|T| where the phase first crosses
   −180° + k·360°. Computed on the whole simulated range, and labelled
   "if this is a loop gain": the tool cannot know what the signal is.
+- **Measurements are integrals over time**: LTspice's step is not
+  constant (waves_tran.raw: the longest step is over 10× the shortest),
+  so mean and RMS use the trapezoidal rule (RMS: exact ∫y² of a straight
+  segment) between interpolated window ends. A plain average of the
+  points would over-weigh edges. Min and max include the interpolated
+  window ends.
+- **Frequency**: rising crossings of (min + max) / 2 with a 10 % p-p
+  hysteresis; (crossings − 1) / time between first and last. Needs one
+  full period in view. Not given over frequency or a DC sweep (mean and
+  RMS are not either: only min, max, p-p there). In X-Y, measurements are
+  over the whole run, since the visible window is in the x signal.
 - **The axes table updates in place** instead of being rebuilt, so Tab
   moves on normally while typing (found by testing with the keyboard:
   a rebuild lost the focus).
@@ -175,6 +187,11 @@ npm run preview
   in AC or DC analyses, stepped FastAccess files, `.raw` files over a few
   hundred kB (the largest sample is 0.9 MB), files from LTspice versions
   other than 26.1.1, LTspice for macOS.
+- Stage 6 checked against hand calculations: waves_tran.raw (sine mean
+  0.5 V, RMS 0.86603 V; pulse mean 0.5 V, RMS 0.99933 V; 1 kHz; a 0.2 to
+  2.7 ms zoom: 0.5393 V and 0.4404 V means) in tests and in the preview;
+  the 1M-point file between 0.5 and 0.6 s: 157.2 mV amplitude, 111.1 mV
+  RMS (= 157.2/√2), measured in 61 ms.
 - Stage 5 checked against hand calculations: tests on the real files
   (RC: fc = 159.155 Hz within 0.1 %; RLC band-pass: f1 = 983.63 Hz,
   f2 = 2575.18 Hz within 0.1 %; three-pole loop: PM 3.486° and GM
@@ -198,5 +215,5 @@ npm run preview
 
 ## What is next
 
-- Stage 6: measurements panel (min, max, p-p, mean, RMS, frequency
-  estimate) over the visible range.
+- Stage 7: .step colours and legend: see what is still missing (legend
+  placement over the curves, many runs).

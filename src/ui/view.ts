@@ -4,6 +4,7 @@
 import { PALETTE, type Series } from '../plot/chart';
 import { cutoffs, margins, type CutoffResult, type MarginResult } from '../analysis/bode';
 import { interpAt } from '../analysis/interp';
+import { measure, type Measurement } from '../analysis/measure';
 import { magDb, unwrapPhaseDeg, type RawData } from '../raw/parse';
 
 /** What a file is shown as. */
@@ -372,4 +373,36 @@ export function bodeSummary(f: FigureModel): BodeLine[] {
     });
   });
   return out;
+}
+
+export interface MeasureRow {
+  label: string;
+  unit: string;
+  color: string;
+  m: Measurement;
+  /**
+   * Mean, RMS and frequency are only given over time (transient). Over a
+   * frequency axis (dB, degrees) or a DC sweep they would not mean anything,
+   * so only min, max and p-p are.
+   */
+  overTime: boolean;
+}
+
+/**
+ * Measurements of every plotted line over the visible x range [x0, x1]
+ * (stacked and Bode plots), or over the whole run in X-Y, where the visible
+ * window is in the x signal, not in time. Each .step run separately.
+ */
+export function measurements(f: FigureModel, x0: number, x1: number, words: { magnitude: string; phase: string }): MeasureRow[] {
+  const overTime = f.paramUnit === 's';
+  const rows: MeasureRow[] = [];
+  for (const p of f.panels) {
+    const part = p.part === 'mag' ? ` (${words.magnitude})` : p.part === 'phase' ? ` (${words.phase})` : '';
+    for (const sr of p.series) {
+      const along = sr.param ?? sr.x;
+      const m = f.xy ? measure(along, sr.y, sr.start, sr.end, -Infinity, Infinity) : measure(along, sr.y, sr.start, sr.end, x0, x1);
+      if (m) rows.push({ label: sr.label + part, unit: p.yUnit, color: sr.color, m, overTime });
+    }
+  }
+  return rows;
 }

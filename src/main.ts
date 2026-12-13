@@ -13,6 +13,7 @@ import {
   addPanel,
   bodeSummary,
   buildFigure,
+  measurements,
   readout,
   filterSignals,
   hasPositive,
@@ -55,6 +56,10 @@ const resetZoomBtn = $<HTMLButtonElement>('reset-zoom');
 const zoomBox = $('zoom-box');
 const zoomHint = $('zoom-hint');
 const cursorPanel = $('cursor-panel');
+const measurePanel = $('measure-panel');
+const measureWindow = $('measure-window');
+const measureHead = $<HTMLTableSectionElement>('measure-head');
+const measureBody = $<HTMLTableSectionElement>('measure-body');
 const cursorInputs = [$<HTMLInputElement>('cursor-a'), $<HTMLInputElement>('cursor-b')];
 const placeCursorsBtn = $<HTMLButtonElement>('place-cursors');
 const clearCursorsBtn = $<HTMLButtonElement>('clear-cursors');
@@ -305,6 +310,7 @@ function renderPlot(): void {
   lastFigure = f;
   renderCursors(f);
   renderBode(f);
+  renderMeasure(f, layout);
   resetZoomBtn.disabled = !view.xAxis.range && !Object.values(view.yAxes).some((a) => a.range);
   zoomHint.hidden = !lastLayout;
   axesPanel.hidden = !lastLayout;
@@ -369,6 +375,50 @@ function renderCursors(f: FigureModel): void {
   readoutBody.querySelectorAll<HTMLElement>('.swatch').forEach((e) => (e.style.background = e.dataset.color ?? ''));
   readoutNote.textContent = Number.isFinite(r.param.inverse) ? `1/|Δ${r.param.name}| = ${formatSI(r.param.inverse, 'Hz', fmt())}` : '';
   readoutNote.hidden = !readoutNote.textContent;
+}
+
+/** Min, max, p-p, mean, RMS and frequency of every line over the visible range. */
+function renderMeasure(f: FigureModel, L: FigureLayout): void {
+  measurePanel.hidden = f.panels.length === 0;
+  if (measurePanel.hidden) return;
+  const rows = measurements(f, L.xRange[0], L.xRange[1], { magnitude: w().magnitude, phase: w().phase });
+  measureWindow.textContent = f.xy
+    ? w().measureWholeRun
+    : fill(w().measureWindow, { name: f.paramName, a: show(L.xRange[0], f.paramUnit), b: show(L.xRange[1], f.paramUnit) });
+  const anyTime = rows.some((r) => r.overTime);
+  const cols = [w().signal, w().mMin, w().mMax, w().mPp, ...(anyTime ? [w().mMean, w().mRms, w().mFreq] : [])];
+  const head = document.createElement('tr');
+  for (const c of cols) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = c;
+    head.append(th);
+  }
+  measureHead.replaceChildren(head);
+  measureBody.replaceChildren(
+    ...rows.map((r) => {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.scope = 'row';
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.style.background = r.color;
+      th.append(sw, r.label);
+      tr.append(th);
+      const vals = [show(r.m.min, r.unit), show(r.m.max, r.unit), show(r.m.pp, r.unit)];
+      if (anyTime) {
+        if (r.overTime) {
+          vals.push(show(r.m.mean, r.unit), show(r.m.rms, r.unit), show(r.m.freq, 'Hz'));
+        } else vals.push(dash, dash, dash);
+      }
+      for (const v of vals) {
+        const td = document.createElement('td');
+        td.textContent = v;
+        tr.append(td);
+      }
+      return tr;
+    }),
+  );
 }
 
 /** −3 dB points and margins under a Bode plot. */

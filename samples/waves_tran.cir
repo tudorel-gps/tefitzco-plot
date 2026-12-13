@@ -1,0 +1,8 @@
+* Known waveforms for the measurements: a 1 kHz sine, 1 V amplitude, 0.5 V offset,
+* and a 1 kHz pulse 0 to 2 V, 1 us edges, 249 us flat top (25 % duty).
+V1 s 0 SIN(0.5 1 1k)
+R1 s 0 1k
+V2 q 0 PULSE(0 2 0 1u 1u 249u 1m)
+R2 q 0 1k
+.tran 0 10m 0 2u
+.end

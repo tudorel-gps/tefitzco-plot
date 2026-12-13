@@ -5,11 +5,11 @@ files) into clean plots for reports. Free, open source (MIT), and entirely in
 your browser: files never leave your computer. Planned address:
 **plot.tefitzco.com**.
 
-> **Status: in development, stage 5 of several.** Open a .raw file (and its
+> **Status: in development, stage 6 of several.** Open a .raw file (and its
 > .log for .step values), pick signals from a searchable list, and plot
 > them in stacked plots, as a Bode plot or as X-Y, zoom, set the axes and
-> read values with two cursors. Measurements, styling and exports are not
-> there yet.
+> read values with two cursors and measurements. Styling and exports are
+> not there yet.
 > See [NOTES.md](NOTES.md) for the plan.
 
 ## Usage
@@ -32,6 +32,9 @@ your browser: files never leave your computer. Planned address:
    move it, or type its position. The table gives every line at A and B,
    B − A, and 1/|Δt| for time. Under a Bode plot: the −3 dB point(s) and,
    if the signal is a loop gain, the phase and gain margins.
+7. **Measurements**: min, max and peak-to-peak of every line over what is
+   in view; over time also the mean, RMS (both averaged over time, as the
+   simulation step is not constant) and frequency.
 
 Large files are fine: the file is parsed in a background worker and lines
 are drawn from at most four points per pixel column, peaks kept.
