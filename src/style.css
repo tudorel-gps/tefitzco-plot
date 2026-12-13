@@ -174,3 +174,32 @@ body.dragging .open { border-color: var(--accent); background: color-mix(in srgb
 
 /* Elements hidden by the script stay hidden whatever their display rule. */
 [hidden] { display: none !important; }
+
+.plot-wrap { position: relative; }
+.plot { touch-action: pan-y; cursor: crosshair; user-select: none; }
+.zoom-box {
+  position: absolute;
+  pointer-events: none;
+  background: rgb(31 95 139 / 0.12);
+  border-left: 1px solid #1f5f8b;
+  border-right: 1px solid #1f5f8b;
+}
+.axes { margin-top: 0.6rem; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 0.4rem 0.8rem; }
+.axes summary { cursor: pointer; font-weight: 600; }
+.axes-table { border-collapse: collapse; margin: 0.5rem 0; font-size: 0.9rem; }
+.axes-table th, .axes-table td { padding: 0.2rem 0.4rem; text-align: left; }
+.axes-table th[scope='row'] { font-weight: 400; font-family: var(--mono); max-width: 16rem; overflow-wrap: anywhere; }
+.axes-table input[type='text'] {
+  width: 8rem;
+  font: inherit;
+  font-family: var(--mono);
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.2rem 0.4rem;
+}
+.axes-table input[aria-invalid='true'] { border-color: #b3261e; outline: 1px solid #b3261e; }
+.axes-table button { font: inherit; cursor: pointer; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; padding: 0.15rem 0.5rem; }
+.axes-table button[aria-pressed='true'] { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+.axes-grid { display: flex; gap: 1.2rem; margin: 0.3rem 0; }

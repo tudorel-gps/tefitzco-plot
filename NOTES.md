@@ -27,10 +27,13 @@ purpose: no fits of measurements (lab tool), no calculations with units
 - **Stage 3** (done): stacked plots (up to 6) with a shared x axis, each
   with its own y axis and unit; Bode (magnitude in dB and unwrapped phase
   in degrees, phase ticks at 15/30/45/90°); X-Y with any signal as x.
-- **Stage 4** (next, waiting for the owner's go-ahead): axes: auto and
-  manual range, zoom, linear/log, minor grid on linear axes.
-- Later stages, in the order of the specification: axes (auto/manual, lin/log, SI
-  prefixes, grids), two cursors and −3 dB / margins, measurements panel,
+- **Stage 4** (done): automatic or typed axis ranges (SI prefixes
+  accepted), drag-to-zoom on the shared x axis, double-click / "Show
+  everything" to reset, automatic y fitted to the visible part, log on x
+  and y, grid and minor grid on/off, tick marks when the grid is off.
+- **Stage 5** (next, waiting for the owner's go-ahead): two cursors with
+  x, y, Δx, Δy, 1/Δx; −3 dB point and gain/phase margins on Bode plots.
+- Later stages, in the order of the specification: two cursors and −3 dB / margins, measurements panel,
   .step colours and legend, report styling, exports (SVG, PNG 2x/4x,
   PDF-friendly SVG, clipboard, CSV of the visible data), min/max decimation
   for 1M+ points, the LTspice waveform-viewer text export.
@@ -49,16 +52,21 @@ purpose: no fits of measurements (lab tool), no calculations with units
   result or an error code), `src/raw/worker.ts`, `src/raw/client.ts`
   (request ids; buffers are moved, not copied; main-thread fallback if a
   Worker cannot start).
-- `src/plot/ticks.ts`: nice linear ticks, decades, SI prefixes, decimal
-  separator per language, real minus sign.
+- `src/plot/ticks.ts`: nice linear ticks, log ticks (decades, else
+  1-2-5), minor ticks, SI prefixes, decimal separator per language, real
+  minus sign, `parseSI` for typed values.
 - `src/plot/decimate.ts`: min/max decimation (≤ 4 points per pixel
   column) for ordered x; `pixelDedupe` for X-Y (each pixel-to-pixel
-  segment drawn once).
-- `src/plot/chart.ts`: `renderFigure`, one SVG with stacked panels (white
-  background, real text, Okabe–Ito palette, grid, minor grid on log axes,
-  a legend per panel, clip paths, left margins aligned).
+  segment drawn once, segments wholly outside the frame skipped);
+  `visibleIndexRange` (binary search) so only the visible points are
+  decimated.
+- `src/plot/chart.ts`: `renderFigure` → `{ svg, layout }`, one SVG with
+  stacked panels (white background, real text, Okabe–Ito palette, grid,
+  minor grid, log axes, a legend per panel, clip paths, left margins
+  aligned); range helpers (`figureXRange`, `panelYRange`) and
+  `xAtPixel` for zooming.
 - `src/ui/view.ts`: plot kind, modes (stack / bode / xy), view state
-  (plots, active plot, x signal), signal list and search, `buildFigure`
+  (plots, active plot, x signal, x axis, y axes by plot key, grids), signal list and search, `buildFigure`
   (lines and colours per run, magnitude and unwrapped phase). Pure
   functions, tested on the samples.
 - `src/main.ts`, `index.html`: page wiring (files, list, plot, op table).
@@ -112,6 +120,18 @@ npm run preview
   title are drawn once, under the last plot. Empty plots are left out of
   the figure. The signal list edits the plot chosen with the "Plot n"
   buttons.
+- **Zoom is on x only** (all plots share it); each y axis is automatic
+  over the visible x range unless a range is typed. A drag must be at
+  least 5 px; shorter clicks do nothing (room for cursors in stage 5).
+- **Axis settings are keyed by plot** ("1", "1:mag", "1:phase") and move
+  with their plot when an earlier plot is removed. Changing the view mode
+  or the X-Y signal resets the axes.
+- **Log axes** are refused for dB and degrees and for data with no
+  positive value; points ≤ 0 are skipped (the line is lifted). With fewer
+  than three decades, ticks are 1-2-5.
+- **The axes table updates in place** instead of being rebuilt, so Tab
+  moves on normally while typing (found by testing with the keyboard:
+  a rebuild lost the focus).
 - **X-Y decimation**: min/max per column assumes ordered x, so X-Y uses
   segment dedupe instead: a 1M-point steady-state ellipse (traced 1000
   times) became 6,391 segments instead of 953,015 with plain
@@ -126,13 +146,19 @@ npm run preview
 
 - The legend sits top right inside the plot and can cover the lines
   (e.g. charging curves); placement options come with report styling.
-- No zoom yet; the plot always shows the whole file.
+- No zoom on y with the mouse (only by typing a range); no panning.
+- Zoom by dragging needs a mouse or a finger drag sideways; on touch
+  screens vertical drags scroll the page (not tried on a real phone).
 - Some error details (damaged header) are short English technical texts
   inside the translated message.
 - Not tested on real files: noise and transfer-function analyses, `.step`
   in AC or DC analyses, stepped FastAccess files, `.raw` files over a few
   hundred kB (the largest sample is 0.9 MB), files from LTspice versions
   other than 26.1.1, LTspice for macOS.
+- Stage 4 checked in the same preview: mouse drag zoom (y follows:
+  3.16 V at 1 ms to 4.32 V at 2 ms), typed range with the keyboard only,
+  log y on I(R1) (a straight line), 3 ms zoom on the 1M-point file in
+  14 ms.
 - Stage 3 checked in the same preview: Bode of rc_ac (phase −45° near
   159 Hz), two stacked transient plots (V and mA), X-Y of the DC sweep and
   of the 1M-point file.
@@ -146,5 +172,5 @@ npm run preview
 
 ## What is next
 
-- Stage 4: axes: auto and manual range, zoom, linear/log on both axes,
-  minor grid; then cursors (stage 5).
+- Stage 5: two cursors (x, y, Δx, Δy, 1/Δx), the −3 dB point and gain /
+  phase margins on Bode plots.

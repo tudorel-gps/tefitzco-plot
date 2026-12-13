@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { minMaxDecimate, pixelDedupe } from '../src/plot/decimate';
+import { minMaxDecimate, pixelDedupe, visibleIndexRange } from '../src/plot/decimate';
 
 describe('min/max decimation', () => {
   // 1,000,000 points of sin(2π·50·t) over 1 s, with one spike of +10 at
@@ -90,9 +90,33 @@ describe('X-Y decimation (pixel dedupe)', () => {
     }
   });
 
+  it('lifts the pen where toPx gives no pixel (log axis, y ≤ 0)', () => {
+    const toPx = (a: number, b: number): [number, number] => (b > 0 ? [a * 10, Math.log10(b) * 10] : [Number.NaN, Number.NaN]);
+    const d = pixelDedupe([0, 1, 2, 3, 4], [1, 10, -1, 10, 100], 0, 5, toPx);
+    expect(Array.from(d.x)).toEqual([0, 1, Number.NaN, 3, 4]);
+  });
+
   it('lifts the pen at non-finite points and keeps a lone dot', () => {
     const d = pixelDedupe([0, Number.NaN, 5, 9], [0, 1, 5, 9], 0, 4, (a, b) => [a, b]);
     expect(Array.from(d.x)).toEqual([5, 9]);
     expect(Array.from(pixelDedupe([1, 1.1], [1, 1.1], 0, 2, (a, b) => [a, b]).x)).toEqual([1]); // both points in one pixel: the first stays
+  });
+});
+
+describe('visible range', () => {
+  const x = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  it('points inside plus one neighbour on each side', () => {
+    expect(visibleIndexRange(x, 0, 10, 2.5, 5.5)).toEqual([2, 7]); // 2..6: 3,4,5 inside
+    expect(visibleIndexRange(x, 0, 10, 3, 5)).toEqual([2, 7]); // ends on points: 3,4,5 plus 2 and 6
+    expect(visibleIndexRange(x, 0, 10, -5, 50)).toEqual([0, 10]);
+    expect(visibleIndexRange(x, 0, 10, 20, 30)).toEqual([9, 10]);
+    expect(visibleIndexRange(x, 4, 8, 0, 100)).toEqual([4, 8]); // within one .step run
+  });
+
+  it('X-Y: segments wholly outside the box are dropped, crossing ones kept', () => {
+    // Points (pixel = value): inside, far right, far right, inside.
+    const d = pixelDedupe([5, 500, 600, 6], [5, 5, 6, 6], 0, 4, (a, b) => [a, b], { x0: 0, y0: 0, x1: 100, y1: 100 });
+    // 5→500 crosses the edge (kept), 500→600 is outside (dropped), 600→6 crosses (kept).
+    expect(Array.from(d.x)).toEqual([5, 500, Number.NaN, 600, 6]);
   });
 });

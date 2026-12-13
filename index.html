@@ -65,8 +65,33 @@
             <div class="panel-tabs" id="panel-tabs" role="group" data-i18n-label="plotsGroup"></div>
             <button type="button" id="add-panel" data-i18n="addPlot">Add a plot</button>
             <button type="button" id="remove-panel" data-i18n="removePlot">Remove this plot</button>
+            <button type="button" id="reset-zoom" data-i18n="resetZoom">Show everything</button>
           </div>
-          <div id="plot" class="plot" aria-live="polite"></div>
+          <div class="plot-wrap">
+            <div id="plot" class="plot" aria-live="polite"></div>
+            <div id="zoom-box" class="zoom-box" hidden></div>
+          </div>
+          <p class="hint" id="zoom-hint" data-i18n="zoomHint">Drag across a plot to zoom in; double-click it to see everything.</p>
+          <details id="axes-panel" class="axes">
+            <summary data-i18n="axes">Axes and grid</summary>
+            <table class="axes-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="axAxis">Axis</th>
+                  <th scope="col" data-i18n="axMin">Minimum</th>
+                  <th scope="col" data-i18n="axMax">Maximum</th>
+                  <th scope="col"><span class="visually-hidden" data-i18n="axAuto">Automatic</span></th>
+                  <th scope="col" data-i18n="axLog">Logarithmic</th>
+                </tr>
+              </thead>
+              <tbody id="axes-rows"></tbody>
+            </table>
+            <p class="hint" data-i18n="axHint">Type values with SI prefixes if you like: 2m, 1.5k, 4.7µ. Press Enter to apply.</p>
+            <p class="axes-grid">
+              <label><input type="checkbox" id="grid" /> <span data-i18n="grid">Grid</span></label>
+              <label><input type="checkbox" id="minor-grid" /> <span data-i18n="minorGrid">Minor grid</span></label>
+            </p>
+          </details>
           <table id="op-table" class="op-table" hidden>
             <caption data-i18n="opTitle">Operating point</caption>
             <thead><tr><th scope="col" data-i18n="opQuantity">Quantity</th><th scope="col" data-i18n="opValue">Value</th></tr></thead>

@@ -5,10 +5,10 @@ files) into clean plots for reports. Free, open source (MIT), and entirely in
 your browser: files never leave your computer. Planned address:
 **plot.tefitzco.com**.
 
-> **Status: in development, stage 3 of several.** Open a .raw file (and its
+> **Status: in development, stage 4 of several.** Open a .raw file (and its
 > .log for .step values), pick signals from a searchable list, and plot
-> them in stacked plots, as a Bode plot or as X-Y. Zoom, cursors,
-> measurements, styling and exports are not there yet.
+> them in stacked plots, as a Bode plot or as X-Y, zoom and set the axes.
+> Cursors, measurements, styling and exports are not there yet.
 > See [NOTES.md](NOTES.md) for the plan.
 
 ## Usage
@@ -23,6 +23,10 @@ your browser: files never leave your computer. Planned address:
 4. **View**: transient and DC files plot over time / the swept source, or
    **X-Y** with any signal on the x axis. AC files are shown as Bode plots:
    magnitude (dB) and phase (°) over a logarithmic frequency axis.
+5. **Zoom**: drag sideways across a plot; double-click or **Show
+   everything** to go back. **Axes and grid** lets you type exact ranges
+   (SI prefixes work: `2m`, `1.5k`, `4.7µ`), switch any axis to
+   logarithmic, and turn the grid and minor grid on or off.
 
 Large files are fine: the file is parsed in a background worker and lines
 are drawn from at most four points per pixel column, peaks kept.

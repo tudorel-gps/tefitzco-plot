@@ -17,6 +17,11 @@ import {
   signalIndexes,
   toggleSignal,
   MAX_PANELS,
+  hasPositive,
+  logAllowed,
+  setMode,
+  setXVar,
+  yAxisOf,
 } from '../src/ui/view';
 
 const buf = (name: string) => {
@@ -76,7 +81,16 @@ describe('plot model', () => {
   it('stacked plots: each its own signals and unit, one shared x', () => {
     const d = load('rc_tran.raw');
     const s = initialState(d);
-    expect(s).toEqual({ mode: 'stack', panels: [[2]], active: 0, xVar: 1 });
+    expect(s).toEqual({
+      mode: 'stack',
+      xAxis: { range: null, log: false },
+      yAxes: {},
+      grid: true,
+      minorGrid: true,
+      panels: [[2]],
+      active: 0,
+      xVar: 1,
+    });
     toggleSignal(s, 1, true); // V(in) into plot 1
     expect(s.panels[0]).toEqual([1, 2]); // file order
     expect(addPanel(s)).toBe(true);
@@ -131,10 +145,64 @@ describe('plot model', () => {
     expect(phaseDegUnwrapped(d, 2)[0]).toBeCloseTo((-Math.atan(2 * Math.PI * 1e-3) * 180) / Math.PI, 9);
   });
 
+  it('axis settings: manual ranges, log, per-plot keys that survive removing a plot', () => {
+    const d = load('rc_tran.raw');
+    const s = initialState(d);
+    addPanel(s);
+    toggleSignal(s, 4, true);
+    addPanel(s);
+    toggleSignal(s, 5, true);
+    s.xAxis.range = [1e-3, 2e-3];
+    yAxisOf(s, '2').range = [-1, 0];
+    yAxisOf(s, '1').log = true;
+    let f = buildFigure(d, s, words);
+    expect(f.xRange).toEqual([1e-3, 2e-3]);
+    expect(f.panels.map((p) => [p.key, p.yRange, p.yLog])).toEqual([
+      ['0', null, false],
+      ['1', null, true], // I(R1) is positive: log allowed
+      ['2', [-1, 0], false],
+    ]);
+    s.active = 1;
+    removePanel(s); // plot 2 goes; plot 3's setting moves to key "1"
+    f = buildFigure(d, s, words);
+    expect(f.panels.map((p) => [p.key, p.yRange, p.yLog])).toEqual([
+      ['0', null, false],
+      ['1', [-1, 0], false],
+    ]);
+    // I(V1) is negative: a log axis is refused.
+    yAxisOf(s, '1').log = true;
+    expect(buildFigure(d, s, words).panels[1].yLog).toBe(false);
+    expect(hasPositive(f.panels[1].series, 'y')).toBe(false);
+  });
+
+  it('Bode keeps the frequency axis logarithmic; dB and degrees never go log', () => {
+    const d = load('rc_ac.raw');
+    const s = initialState(d);
+    expect(s.xAxis).toEqual({ range: null, log: true });
+    yAxisOf(s, '0:mag').log = true;
+    expect(buildFigure(d, s, words).panels[0].yLog).toBe(false);
+    expect(logAllowed('dB')).toBe(false);
+    expect(logAllowed('°')).toBe(false);
+    expect(logAllowed('V')).toBe(true);
+  });
+
+  it('changing the mode or the x signal resets the axes', () => {
+    const d = load('divider_dc.raw');
+    const s = initialState(d);
+    s.xAxis.range = [0, 1];
+    yAxisOf(s, '0').range = [0, 1];
+    setMode(s, 'xy');
+    expect(s.xAxis).toEqual({ range: null, log: false });
+    expect(s.yAxes).toEqual({});
+    s.xAxis.range = [0, 1];
+    setXVar(s, 2);
+    expect(s).toMatchObject({ xVar: 2, xAxis: { range: null, log: false } });
+  });
+
   it('X-Y: another signal on the x axis (DC transfer curve V(out) against V(in))', () => {
     const d = load('divider_dc.raw');
     const s = initialState(d);
-    s.mode = 'xy';
+    setMode(s, 'xy');
     expect(s.xVar).toBe(1); // V(in), the first signal not plotted
     const f = buildFigure(d, s, words);
     expect(f).toMatchObject({ xy: true, xTitle: 'V(in)', xUnit: 'V', xLog: false });

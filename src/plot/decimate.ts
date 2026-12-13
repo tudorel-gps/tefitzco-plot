@@ -81,12 +81,21 @@ export function pixelDedupe(
   start: number,
   end: number,
   toPx: (x: number, y: number) => [number, number],
+  /** The visible pixel box; segments wholly on one side of it are skipped. */
+  box: { x0: number; y0: number; x1: number; y1: number } = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity },
 ): XY {
   const outX: number[] = [];
   const outY: number[] = [];
   const seen = new Set<number>();
-  // Pixels are folded into 2^26 cells; a pair of cells into one exact integer (< 2^52).
-  const cell = (px: number, py: number) => ((Math.round(px) & 0x1fff) << 13) | (Math.round(py) & 0x1fff);
+  // A pixel becomes one of 2^26 cells (coordinates clamped to ±4096, far
+  // beyond any plot, so visible segments never share a key with others);
+  // a pair of cells becomes one exact integer (< 2^52).
+  const clampPx = (v: number) => Math.max(-4096, Math.min(4095, Math.round(v))) + 4096;
+  const cell = (px: number, py: number) => (clampPx(px) << 13) | clampPx(py);
+  // Which side of the box a pixel is on (bit flags, 0 inside).
+  const side = (px: number, py: number) =>
+    (px < box.x0 ? 1 : 0) | (px > box.x1 ? 2 : 0) | (py < box.y0 ? 4 : 0) | (py > box.y1 ? 8 : 0);
+  let prevSide = 0;
   let prev = -1;
   let prevCell = -1;
   let pen = false;
@@ -97,15 +106,23 @@ export function pixelDedupe(
       continue;
     }
     const [px, py] = toPx(x[i], y[i]);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) {
+      // Not drawable (e.g. y ≤ 0 on a log axis): lift the pen.
+      prev = -1;
+      pen = false;
+      continue;
+    }
     const c = cell(px, py);
+    const sd = side(px, py);
     if (prev < 0) {
       prev = i;
       prevCell = c;
+      prevSide = sd;
       continue;
     }
     if (c === prevCell) continue;
     const key = Math.min(c, prevCell) * 0x4000000 + Math.max(c, prevCell);
-    if (seen.has(key)) {
+    if ((sd & prevSide) !== 0 || seen.has(key)) {
       pen = false;
     } else {
       seen.add(key);
@@ -123,6 +140,7 @@ export function pixelDedupe(
     }
     prev = i;
     prevCell = c;
+    prevSide = sd;
   }
   // A curve that never leaves one pixel is still a dot.
   if (outX.length === 0 && prev >= 0) {
@@ -130,4 +148,33 @@ export function pixelDedupe(
     outY.push(y[prev]);
   }
   return { x: Float64Array.from(outX), y: Float64Array.from(outY) };
+}
+
+/**
+ * Indexes [i0, i1) of the points of [start, end) to draw for the visible x
+ * range [x0, x1], on increasing x: the points inside plus one on each side,
+ * so the line runs to the frame. Binary search: fast on a million points.
+ */
+export function visibleIndexRange(x: ArrayLike<number>, start: number, end: number, x0: number, x1: number): [number, number] {
+  const lower = (v: number) => {
+    let lo = start;
+    let hi = end;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (x[mid] < v) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const upper = (v: number) => {
+    let lo = start;
+    let hi = end;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (x[mid] <= v) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  return [Math.max(start, lower(x0) - 1), Math.min(end, upper(x1) + 1)];
 }

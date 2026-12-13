@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { degreeStep, engExponent, formatSI, linearAxisFormat, linearTicks, logTickLabel, logTicks, niceStep } from '../src/plot/ticks';
+import {
+  degreeStep,
+  engExponent,
+  formatSI,
+  linearAxisFormat,
+  linearMinorTicks,
+  linearTicks,
+  logMinorTicks,
+  logTickLabel,
+  logTicks,
+  niceStep,
+  parseSI,
+} from '../src/plot/ticks';
 
 const EN = { decimal: '.' };
 const RO = { decimal: ',' };
@@ -73,5 +85,42 @@ describe('degree axes', () => {
     expect(degreeStep(540)).toBe(90);
     expect(degreeStep(20)).toBe(2); // small spans: normal nice steps (20/6 = 3.3 → 2)
     expect(linearTicks(-94.5, 4.5, 6, degreeStep(99)).major).toEqual([-90, -75, -60, -45, -30, -15, 0]);
+  });
+});
+
+describe('minor ticks and log axes', () => {
+  it('linear minor ticks split each step in 5, 4 (for 2×) or 3 (degrees)', () => {
+    expect(linearMinorTicks(0, 2, 1)).toEqual([0.2, 0.4, 0.6, 0.8, 1.2, 1.4, 1.6, 1.8]);
+    expect(linearMinorTicks(0, 4, 2)).toEqual([0.5, 1, 1.5, 2.5, 3, 3.5]);
+    expect(linearMinorTicks(-90, 0, 45, true)).toEqual([-75, -60, -30, -15]);
+    expect(linearMinorTicks(0, 1e-3, 5e-4)).toEqual([1e-4, 2e-4, 3e-4, 4e-4, 6e-4, 7e-4, 8e-4, 9e-4]);
+  });
+
+  it('log ticks: decades, else 1-2-5, else every 1..9', () => {
+    expect(logTicks(1e-3, 10).major).toEqual([0.001, 0.01, 0.1, 1, 10]);
+    expect(logTicks(3, 40).major).toEqual([5, 10, 20]);
+    // I(R1) of the RC charge from 0.5 to 4 ms, padded: 1.7 decades → 1-2-5.
+    expect(logTicks(76.93e-6, 3.611e-3).major).toEqual([1e-4, 2e-4, 5e-4, 1e-3, 2e-3]);
+    expect(logTicks(2.5, 4.5).major).toEqual([3, 4]);
+    expect(logMinorTicks(1, 100, [1, 10, 100])).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 20, 30, 40, 50, 60, 70, 80, 90]);
+  });
+});
+
+describe('reading typed numbers', () => {
+  it('SI prefixes, units, decimal comma, minus sign', () => {
+    expect(parseSI('2m')).toBeCloseTo(2e-3, 15);
+    expect(parseSI('2 ms')).toBeCloseTo(2e-3, 15);
+    expect(parseSI('1.5k')).toBe(1500);
+    expect(parseSI('4,7µ')).toBeCloseTo(4.7e-6, 18);
+    expect(parseSI('4.7u')).toBeCloseTo(4.7e-6, 18);
+    expect(parseSI('100 Hz')).toBe(100);
+    expect(parseSI('3 MHz')).toBe(3e6);
+    expect(parseSI('−3 dB')).toBe(-3);
+    expect(parseSI('1e-3')).toBe(1e-3);
+    expect(parseSI('-45°')).toBe(-45);
+    expect(parseSI('.5')).toBe(0.5);
+    expect(parseSI('')).toBeNaN();
+    expect(parseSI('abc')).toBeNaN();
+    expect(parseSI('1 2')).toBeNaN();
   });
 });

@@ -34,11 +34,59 @@ export function linearTicks(min: number, max: number, target = 6, fixedStep?: nu
   return { major, step };
 }
 
-/** Decades inside [min, max] (min > 0). */
+/**
+ * Ticks of a log axis (min > 0): the decades inside [min, max]; when fewer
+ * than three decades fit, also 2× and 5× each decade; with fewer than two
+ * ticks still, every 1..9×.
+ */
 export function logTicks(min: number, max: number): Ticks {
-  const major: number[] = [];
-  for (let e = Math.ceil(Math.log10(min) - 1e-9); e <= Math.floor(Math.log10(max) + 1e-9); e++) major.push(10 ** e);
+  const pick = (mults: number[]) => {
+    const out: number[] = [];
+    for (let e = Math.floor(Math.log10(min)) - 1; e <= Math.ceil(Math.log10(max)); e++) {
+      for (const m of mults) {
+        const v = Number((m * 10 ** e).toPrecision(12));
+        if (v >= min * (1 - 1e-9) && v <= max * (1 + 1e-9)) out.push(v);
+      }
+    }
+    return out;
+  };
+  let major = pick([1]);
+  if (major.length < 3) major = pick([1, 2, 5]);
+  if (major.length < 2) major = pick([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   return { major, step: Number.NaN };
+}
+
+/** Minor ticks of a log axis: 2..9 × each decade, without the major ones. */
+export function logMinorTicks(min: number, max: number, major: number[]): number[] {
+  const set = new Set(major);
+  const out: number[] = [];
+  for (let e = Math.floor(Math.log10(min)); e <= Math.ceil(Math.log10(max)); e++) {
+    for (let m = 1; m <= 9; m++) {
+      const v = Number((m * 10 ** e).toPrecision(12));
+      if (v > min && v < max && !set.has(v)) out.push(v);
+    }
+  }
+  return out;
+}
+
+/**
+ * Minor ticks of a linear axis: steps of 1·10^k and 5·10^k are split in 5,
+ * 2·10^k in 4; degree steps (15, 30, 45, 90°) in 3.
+ */
+export function linearMinorTicks(min: number, max: number, step: number, degrees = false): number[] {
+  if (!(step > 0)) return [];
+  const p = 10 ** Math.floor(Math.log10(step) + 1e-9);
+  const m = Math.round(step / p);
+  const parts = degrees && [15, 30, 45, 90, 180].includes(step) ? 3 : m === 2 ? 4 : 5;
+  const minor = step / parts;
+  const out: number[] = [];
+  const first = Math.ceil(min / minor - 1e-9);
+  const last = Math.floor(max / minor + 1e-9);
+  for (let k = first; k <= last; k++) {
+    if (k % parts === 0) continue; // a major tick
+    out.push(clean(k * minor, minor));
+  }
+  return out;
 }
 
 /** Remove floating-point noise such as 0.30000000000000004 (and −0). */
@@ -132,6 +180,22 @@ export function formatSI(v: number, unit: string, f: Format, digits = 4): string
   }
   const unitText = usePrefix ? prefixOf(exp) + unit : unit;
   return numText(m, decimals, f) + (unitText ? ` ${unitText}` : '');
+}
+
+const PREFIX_VALUE: Record<string, number> = { f: -15, p: -12, n: -9, u: -6, µ: -6, μ: -6, m: -3, k: 3, K: 3, M: 6, G: 9, T: 12 };
+
+/**
+ * Read a number typed by a person: "2m", "1.5k", "−3", "1e-3", "2 ms",
+ * "4,7µ" (decimal comma), "100 Hz". One SI prefix letter may follow the
+ * number; text after it (the unit) is ignored. "m" is milli and "M" mega.
+ * Returns NaN when the text is not a number.
+ */
+export function parseSI(text: string): number {
+  const t = text.trim().replace(/\u2212/g, '-').replace(/\s+/g, ' ');
+  const m = /^([+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?)\s?([fpnuµμmkKMGT])?([A-Za-z°%Ω]*)?$/.exec(t);
+  if (!m) return Number.NaN;
+  const num = Number(m[1].replace(',', '.'));
+  return num * 10 ** (m[2] ? PREFIX_VALUE[m[2]] : 0);
 }
 
 /** Short label for a log-axis tick: 1, 10, 100, 1k, 10k, 1M... (unit in the axis title). */

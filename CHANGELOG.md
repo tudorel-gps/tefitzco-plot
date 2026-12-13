@@ -24,6 +24,10 @@ uses [Semantic Versioning](https://semver.org/).
   axes; Bode plots (magnitude and unwrapped phase, phase ticks in steps of
   15/30/45/90°); X-Y plots with any signal as x, drawn fast even when the
   curve retraces itself a thousand times.
+- Stage 4: drag-to-zoom on the shared x axis (double-click to reset),
+  typed axis ranges with SI prefixes, automatic y fitted to the visible
+  data, logarithmic x and y axes, grid and minor grid switches; only the
+  visible points are processed, so zooming a 1M-point file takes ~15 ms.
 - `npm run preview` applies the CSP from `public/_headers`.
 - Front page: the tool's role, "See also" links to Tefitzco Calc and the lab
   data plotter.

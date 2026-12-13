@@ -1,13 +1,33 @@
 import './style.css';
 import { WORDS, applyWords, fill, initialLang, type Lang, type Words } from './i18n';
-import { renderFigure } from './plot/chart';
-import { formatSI } from './plot/ticks';
+import { renderFigure, xAtPixel, type FigureLayout } from './plot/chart';
+import { formatSI, parseSI } from './plot/ticks';
 import { applyTheme, loadPrefs, savePrefs, type ThemePref } from './prefs';
 import { parseInWorker } from './raw/client';
 import type { Analysis, RawData, RawIssue } from './raw/parse';
 import type { LoadErrorCode } from './raw/protocol';
 import { CALC_URL, LAB_URL, REPO_URL, TOOL_NAME } from './site';
-import { MAX_PANELS, addPanel, buildFigure, filterSignals, initialState, modesFor, plotKind, removePanel, signalIndexes, toggleSignal, type Mode, type ViewState } from './ui/view';
+import {
+  MAX_PANELS,
+  addPanel,
+  buildFigure,
+  filterSignals,
+  hasPositive,
+  initialState,
+  logAllowed,
+  modesFor,
+  plotKind,
+  removePanel,
+  setMode,
+  setXVar,
+  signalIndexes,
+  toggleSignal,
+  yAxisOf,
+  type AxisSetting,
+  type FigureModel,
+  type Mode,
+  type ViewState,
+} from './ui/view';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const langEl = $<HTMLSelectElement>('lang');
@@ -28,6 +48,13 @@ const tabsEl = $('panel-tabs');
 const addPanelBtn = $<HTMLButtonElement>('add-panel');
 const removePanelBtn = $<HTMLButtonElement>('remove-panel');
 const toolsEl = $('plot-tools');
+const resetZoomBtn = $<HTMLButtonElement>('reset-zoom');
+const zoomBox = $('zoom-box');
+const zoomHint = $('zoom-hint');
+const axesPanel = $<HTMLDetailsElement>('axes-panel');
+const axesRows = $<HTMLTableSectionElement>('axes-rows');
+const gridEl = $<HTMLInputElement>('grid');
+const minorGridEl = $<HTMLInputElement>('minor-grid');
 const opTable = $<HTMLTableElement>('op-table');
 
 const prefs = loadPrefs();
@@ -175,6 +202,8 @@ function renderTools(): void {
   );
   tabsEl.hidden = v.panels.length < 2;
   addPanelBtn.disabled = v.panels.length >= MAX_PANELS;
+  gridEl.checked = v.grid;
+  minorGridEl.checked = v.minorGrid;
   removePanelBtn.hidden = v.panels.length < 2;
 }
 
@@ -241,12 +270,15 @@ function renderPlot(): void {
     phase: w().phase,
   });
   const width = Math.max(320, Math.floor(plotEl.clientWidth || 800));
-  const svg = renderFigure(f.panels, {
+  const { svg, layout } = renderFigure(f.panels, {
     width,
     xLog: f.xLog,
+    xRange: f.xRange,
     xy: f.xy,
     xTitle: f.xTitle,
     xUnit: f.xUnit,
+    grid: f.grid,
+    minorGrid: f.minorGrid,
     fontSize: 13,
     lineWidth: 1.5,
     format: fmt(),
@@ -254,6 +286,140 @@ function renderPlot(): void {
     emptyText: w().chooseSignal,
   });
   plotEl.replaceChildren(svg);
+  lastLayout = f.panels.length ? layout : undefined;
+  resetZoomBtn.disabled = !view.xAxis.range && !Object.values(view.yAxes).some((a) => a.range);
+  zoomHint.hidden = !lastLayout;
+  axesPanel.hidden = !lastLayout;
+  renderAxes(f, layout);
+}
+
+let lastLayout: FigureLayout | undefined;
+
+interface AxisRow {
+  tr: HTMLTableRowElement;
+  th: HTMLTableCellElement;
+  lo: HTMLInputElement;
+  hi: HTMLInputElement;
+  auto: HTMLButtonElement;
+  log: HTMLInputElement;
+}
+const axisRows = new Map<string, AxisRow>();
+
+/** The setting behind a row, looked up when used (modes replace the objects). */
+function axisSetting(key: string): AxisSetting | undefined {
+  if (!doc) return undefined;
+  return key === 'x' ? doc.view.xAxis : yAxisOf(doc.view, key);
+}
+
+function makeAxisRow(key: string): AxisRow {
+  const tr = document.createElement('tr');
+  const th = document.createElement('th');
+  th.scope = 'row';
+  const input = () => {
+    const td = document.createElement('td');
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.inputMode = 'decimal';
+    inp.autocomplete = 'off';
+    td.append(inp);
+    tr.append(td);
+    return inp;
+  };
+  tr.append(th);
+  const lo = input();
+  const hi = input();
+  const apply = () => {
+    const a = axisSetting(key);
+    if (!a) return;
+    const a0 = parseSI(lo.value);
+    const a1 = parseSI(hi.value);
+    const ok = a0 < a1 && (!a.log || a0 > 0);
+    for (const e of [lo, hi]) {
+      e.setAttribute('aria-invalid', String(!ok));
+      e.title = ok ? '' : w().axInvalid;
+    }
+    if (!ok) return;
+    a.range = [a0, a1];
+    renderPlot();
+  };
+  lo.addEventListener('change', apply);
+  hi.addEventListener('change', apply);
+  const autoTd = document.createElement('td');
+  const auto = document.createElement('button');
+  auto.type = 'button';
+  auto.addEventListener('click', () => {
+    const a = axisSetting(key);
+    if (!a) return;
+    a.range = null;
+    renderPlot();
+  });
+  autoTd.append(auto);
+  const logTd = document.createElement('td');
+  const log = document.createElement('input');
+  log.type = 'checkbox';
+  log.addEventListener('change', () => {
+    const a = axisSetting(key);
+    if (!a) return;
+    a.log = log.checked;
+    // A range typed for a linear axis may not fit a log one.
+    if (a.log && a.range && a.range[0] <= 0) a.range = null;
+    renderPlot();
+  });
+  logTd.append(log);
+  tr.append(autoTd, logTd);
+  return { tr, th, lo, hi, auto, log };
+}
+
+/**
+ * The axes table: x, then each plot's y. Rows are kept and updated in
+ * place (a field being edited is left alone), so typing and Tab work.
+ */
+function renderAxes(f: FigureModel, layout: FigureLayout): void {
+  if (!doc) return;
+  const view = doc.view;
+  const all = f.panels.flatMap((p) => p.series);
+  const specs = [
+    { key: 'x', title: fill(w().axX, { title: f.xTitle }), unit: f.xUnit, shown: layout.xRange, canLog: hasPositive(all, 'x') },
+    ...f.panels.map((p, i) => ({
+      key: p.key,
+      title: fill(w().axY, { title: p.yTitle }),
+      unit: p.yUnit,
+      shown: layout.panels[i].yRange,
+      canLog: logAllowed(p.yUnit) && hasPositive(p.series, 'y'),
+    })),
+  ];
+  const keys = specs.map((x) => x.key);
+  for (const k of axisRows.keys()) if (!keys.includes(k)) axisRows.delete(k); // deleting while iterating a Map is safe
+  const rows = specs.map((sp) => {
+    let r = axisRows.get(sp.key);
+    if (!r) {
+      r = makeAxisRow(sp.key);
+      axisRows.set(sp.key, r);
+    }
+    const a = sp.key === 'x' ? view.xAxis : yAxisOf(view, sp.key);
+    r.th.textContent = sp.title;
+    r.lo.setAttribute('aria-label', `${sp.title}: ${w().axMin}`);
+    r.hi.setAttribute('aria-label', `${sp.title}: ${w().axMax}`);
+    for (const [e, v] of [
+      [r.lo, sp.shown[0]],
+      [r.hi, sp.shown[1]],
+    ] as const) {
+      if (document.activeElement !== e) {
+        e.value = formatSI(v, sp.unit, fmt());
+        e.removeAttribute('aria-invalid');
+        e.title = '';
+      }
+    }
+    r.auto.textContent = w().axAuto;
+    r.auto.setAttribute('aria-pressed', String(!a.range));
+    r.log.checked = a.log && sp.canLog;
+    r.log.disabled = !sp.canLog;
+    r.log.setAttribute('aria-label', `${sp.title}: ${w().axLog}`);
+    return r.tr;
+  });
+  // Re-append only when the set or order of rows changed (keeps focus).
+  const current = [...axesRows.children];
+  if (current.length !== rows.length || current.some((c, i) => c !== rows[i])) axesRows.replaceChildren(...rows);
 }
 
 function render(): void {
@@ -293,14 +459,77 @@ document.addEventListener('drop', (e) => {
 searchEl.addEventListener('input', renderSignals);
 modeEl.addEventListener('change', () => {
   if (!doc) return;
-  doc.view.mode = modeEl.value as Mode;
+  setMode(doc.view, modeEl.value as Mode);
   renderAll();
 });
 xvarEl.addEventListener('change', () => {
   if (!doc) return;
-  doc.view.xVar = Number(xvarEl.value);
+  setXVar(doc.view, Number(xvarEl.value));
   renderPlot();
 });
+gridEl.addEventListener('change', () => {
+  if (!doc) return;
+  doc.view.grid = gridEl.checked;
+  renderPlot();
+});
+minorGridEl.addEventListener('change', () => {
+  if (!doc) return;
+  doc.view.minorGrid = minorGridEl.checked;
+  renderPlot();
+});
+
+/** Show the whole data again: every range back to automatic (log choices stay). */
+function resetZoom(): void {
+  if (!doc) return;
+  doc.view.xAxis.range = null;
+  for (const a of Object.values(doc.view.yAxes)) a.range = null;
+  renderPlot();
+}
+resetZoomBtn.addEventListener('click', resetZoom);
+plotEl.addEventListener('dblclick', resetZoom);
+
+// Drag across the plot to zoom the shared x axis.
+let drag: { id: number; x0: number; x1: number; scale: number; box: DOMRect } | undefined;
+const plotX = (clientX: number, box: DOMRect, scale: number) => (clientX - box.left) / scale;
+plotEl.addEventListener('pointerdown', (e) => {
+  if (!lastLayout || e.button !== 0) return;
+  const svg = plotEl.querySelector('svg');
+  if (!svg) return;
+  const box = svg.getBoundingClientRect();
+  const scale = box.width / Number(svg.getAttribute('width'));
+  const x = plotX(e.clientX, box, scale);
+  const L = lastLayout;
+  if (x < L.left || x > L.left + L.plotWidth) return;
+  drag = { id: e.pointerId, x0: x, x1: x, scale, box };
+  plotEl.setPointerCapture(e.pointerId);
+});
+plotEl.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id || !lastLayout) return;
+  const L = lastLayout;
+  drag.x1 = Math.max(L.left, Math.min(L.left + L.plotWidth, plotX(e.clientX, drag.box, drag.scale)));
+  const a = Math.min(drag.x0, drag.x1) * drag.scale;
+  const b = Math.max(drag.x0, drag.x1) * drag.scale;
+  const first = L.panels[0];
+  const last = L.panels[L.panels.length - 1];
+  zoomBox.hidden = b - a < 2;
+  zoomBox.style.left = `${a}px`;
+  zoomBox.style.width = `${b - a}px`;
+  zoomBox.style.top = `${first.top * drag.scale}px`;
+  zoomBox.style.height = `${(last.top + last.height - first.top) * drag.scale}px`;
+});
+const endDrag = (e: PointerEvent) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag;
+  drag = undefined;
+  zoomBox.hidden = true;
+  if (!doc || !lastLayout || Math.abs(d.x1 - d.x0) < 5) return;
+  const a = xAtPixel(lastLayout, Math.min(d.x0, d.x1));
+  const b = xAtPixel(lastLayout, Math.max(d.x0, d.x1));
+  doc.view.xAxis.range = [a, b];
+  renderPlot();
+};
+plotEl.addEventListener('pointerup', endDrag);
+plotEl.addEventListener('pointercancel', endDrag);
 addPanelBtn.addEventListener('click', () => {
   if (!doc || !addPanel(doc.view)) return;
   renderAll();

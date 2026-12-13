@@ -31,8 +31,20 @@ export function modesFor(d: RawData): Mode[] {
   return ['stack', 'xy'];
 }
 
+/** One axis: automatic range (null) or a manual one, and linear or log. */
+export interface AxisSetting {
+  range: [number, number] | null;
+  log: boolean;
+}
+
 export interface ViewState {
   mode: Mode;
+  /** The shared x axis (zoom sets its range). */
+  xAxis: AxisSetting;
+  /** y axes, by panel key: "0", "1", ... ("0:mag" and "0:phase" in Bode mode). */
+  yAxes: Record<string, AxisSetting>;
+  grid: boolean;
+  minorGrid: boolean;
   /** The signals of each plot, as variable indexes. */
   panels: number[][];
   /** The plot the signal list edits. */
@@ -63,7 +75,31 @@ export function initialState(d: RawData): ViewState {
   const sel = plotKind(d) === 'table' ? signalIndexes(d) : defaultSelection(d);
   // X-Y default: the first signal that is not plotted (e.g. V(in) against V(out)).
   const xVar = signalIndexes(d).find((i) => !sel.includes(i)) ?? 0;
-  return { mode: modes[0] ?? 'stack', panels: [sel], active: 0, xVar };
+  const mode = modes[0] ?? 'stack';
+  return { mode, xAxis: { range: null, log: mode === 'bode' }, yAxes: {}, grid: true, minorGrid: true, panels: [sel], active: 0, xVar };
+}
+
+/** Change the view mode; the x axis starts again automatic (and log for Bode). */
+export function setMode(s: ViewState, mode: Mode): void {
+  s.mode = mode;
+  s.xAxis = { range: null, log: mode === 'bode' };
+  s.yAxes = {};
+}
+
+/** Change the X-Y x signal; its range starts again automatic. */
+export function setXVar(s: ViewState, v: number): void {
+  s.xVar = v;
+  s.xAxis = { range: null, log: false };
+}
+
+/** The setting of a y axis (automatic and linear until changed). */
+export function yAxisOf(s: ViewState, key: string): AxisSetting {
+  return (s.yAxes[key] ??= { range: null, log: false });
+}
+
+/** Units for which a log axis makes no sense (they are logarithms or angles already). */
+export function logAllowed(unit: string): boolean {
+  return unit !== 'dB' && unit !== '°';
 }
 
 /** Add an empty plot below the others and make it active; false at the limit. */
@@ -76,9 +112,22 @@ export function addPanel(s: ViewState): boolean {
 
 /** Remove the active plot (the last one left is emptied instead). */
 export function removePanel(s: ViewState): void {
-  if (s.panels.length === 1) s.panels[0] = [];
-  else s.panels.splice(s.active, 1);
+  const gone = s.active;
+  if (s.panels.length === 1) {
+    s.panels[0] = [];
+    return;
+  }
+  s.panels.splice(gone, 1);
   s.active = Math.min(s.active, s.panels.length - 1);
+  // Keep each y-axis setting with its plot: "3:mag" becomes "2:mag" when plot 1 goes.
+  const next: Record<string, AxisSetting> = {};
+  for (const [key, v] of Object.entries(s.yAxes)) {
+    const [n, part] = key.split(':');
+    const k = Number(n);
+    if (k === gone) continue;
+    next[[k > gone ? k - 1 : k, part].filter((x) => x !== undefined).join(':')] = v;
+  }
+  s.yAxes = next;
 }
 
 /** Tick or untick a signal in the active plot, keeping the order of the file. */
@@ -114,14 +163,21 @@ export function phaseDegUnwrapped(d: RawData, v: number): Float64Array {
 }
 
 export interface PanelModel {
+  /** Key of its y-axis setting in ViewState.yAxes. */
+  key: string;
   series: Series[];
   yTitle: string;
   yUnit: string;
+  yRange: [number, number] | null;
+  yLog: boolean;
 }
 
 export interface FigureModel {
   panels: PanelModel[];
   xLog: boolean;
+  xRange: [number, number] | null;
+  grid: boolean;
+  minorGrid: boolean;
   /** x values are not ordered (X-Y): draw with pixel dedupe, not min/max. */
   xy: boolean;
   xTitle: string;
@@ -168,22 +224,39 @@ export function buildFigure(d: RawData, s: ViewState, words: FigureWords): Figur
   };
 
   const panels: PanelModel[] = [];
-  for (const signals of s.panels) {
-    if (signals.length === 0) continue;
+  const panel = (key: string, series: Series[], yTitle: string, yUnit: string): PanelModel => {
+    const a = s.yAxes[key] ?? { range: null, log: false };
+    return { key, series, yTitle, yUnit, yRange: a.range, yLog: a.log && logAllowed(yUnit) && hasPositive(series, 'y') };
+  };
+  s.panels.forEach((signals, k) => {
+    if (signals.length === 0) return;
     const names = join(signals.map((v) => d.variables[v].name));
     if (s.mode === 'bode') {
-      panels.push({ series: lines(signals, 'mag'), yTitle: `${names} ${words.magnitude}`, yUnit: 'dB' });
-      panels.push({ series: lines(signals, 'phase'), yTitle: `${names} ${words.phase}`, yUnit: '°' });
+      panels.push(panel(`${k}:mag`, lines(signals, 'mag'), `${names} ${words.magnitude}`, 'dB'));
+      panels.push(panel(`${k}:phase`, lines(signals, 'phase'), `${names} ${words.phase}`, '°'));
     } else {
       const units = new Set(signals.map((v) => d.variables[v].unit));
-      panels.push({ series: lines(signals, 'value'), yTitle: names, yUnit: units.size === 1 ? [...units][0] : '' });
+      panels.push(panel(String(k), lines(signals, 'value'), names, units.size === 1 ? [...units][0] : ''));
     }
-  }
+  });
+  const all = panels.flatMap((p) => p.series);
   return {
     panels,
-    xLog: s.mode === 'bode' && d.re[0][0] > 0,
+    xLog: s.xAxis.log && hasPositive(all, 'x'),
+    xRange: s.xAxis.range,
+    grid: s.grid,
+    minorGrid: s.minorGrid,
     xy: s.mode === 'xy',
     xTitle: d.variables[xVar].name,
     xUnit: d.variables[xVar].unit,
   };
+}
+
+/** Does any drawn point have a positive x (or y)? A log axis needs one. */
+export function hasPositive(series: Series[], axis: 'x' | 'y'): boolean {
+  for (const sr of series) {
+    const a = axis === 'x' ? sr.x : sr.y;
+    for (let i = sr.start; i < sr.end; i++) if (a[i] > 0) return true;
+  }
+  return false;
 }
