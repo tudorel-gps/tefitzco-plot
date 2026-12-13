@@ -1,7 +1,7 @@
 // From a parsed file and the person's choices to the panels of a figure.
 // Pure functions: no DOM, tested on the real sample files.
 
-import { PALETTE, type Series } from '../plot/chart';
+import { DASHES, PALETTE, runColors, type LegendItem, type LegendPlace, type Series } from '../plot/chart';
 import { cutoffs, margins, type CutoffResult, type MarginResult } from '../analysis/bode';
 import { interpAt } from '../analysis/interp';
 import { measure, type Measurement } from '../analysis/measure';
@@ -48,6 +48,9 @@ export interface ViewState {
   yAxes: Record<string, AxisSetting>;
   grid: boolean;
   minorGrid: boolean;
+  /** .step runs not drawn (indexes into RawData.runs); at least one stays shown. */
+  hiddenRuns: number[];
+  legend: LegendPlace;
   /**
    * Cursors A and B, as values of the sweep variable (time, frequency, DC
    * source), also in X-Y mode, where they mark a point of each curve.
@@ -90,6 +93,8 @@ export function initialState(d: RawData): ViewState {
     yAxes: {},
     grid: true,
     minorGrid: true,
+    hiddenRuns: [],
+    legend: 'auto',
     cursors: [null, null],
     panels: [sel],
     active: 0,
@@ -185,6 +190,8 @@ export interface PanelModel {
   key: string;
   /** In Bode mode: which half of the pair this plot is. */
   part?: 'mag' | 'phase';
+  /** Legend entries when they are not simply one per line (see chart.legendItems). */
+  legend?: LegendItem[];
   series: Series[];
   yTitle: string;
   yUnit: string;
@@ -202,6 +209,7 @@ export interface FigureModel {
   xRange: [number, number] | null;
   grid: boolean;
   minorGrid: boolean;
+  legend: LegendPlace;
   /** x values are not ordered (X-Y): draw with pixel dedupe, not min/max. */
   xy: boolean;
   xTitle: string;
@@ -234,33 +242,48 @@ export function buildFigure(d: RawData, s: ViewState, words: FigureWords): Figur
     }
     return cache.get(key)!;
   };
+  // With .step, a run has the same colour in every plot and the signals of
+  // one plot differ by dash; without, each signal of a plot has its colour.
+  const colors = runColors(d.runs.length);
+  const hidden = new Set(s.hiddenRuns);
+  const runLabel = (k: number) => d.runs[k].label ?? words.runLabel(k + 1);
   const lines = (signals: number[], what: 'value' | 'mag' | 'phase'): Series[] => {
     const out: Series[] = [];
     signals.forEach((v, si) => {
       const y = values(v, what);
+      const name = d.variables[v].name;
       d.runs.forEach((r, k) => {
-        const color = PALETTE[(stepped ? k + si * d.runs.length : si) % PALETTE.length];
-        const name = d.variables[v].name;
-        out.push({ label: stepped ? `${name} ${r.label ?? words.runLabel(k + 1)}` : name, color, x, y, start: r.start, end: r.end, param: d.re[0] });
+        if (stepped && hidden.has(k)) return;
+        const color = stepped ? colors[k] : PALETTE[si % PALETTE.length];
+        const dash = stepped ? (signals.length > 1 ? DASHES[si % DASHES.length] : null) : DASHES[Math.floor(si / PALETTE.length) % DASHES.length];
+        out.push({ label: stepped ? `${name} ${runLabel(k)}` : name, color, dash, x, y, start: r.start, end: r.end, param: d.re[0] });
       });
     });
     return out;
   };
+  /** With .step and several signals, the legend lists signals (dash) and runs (colour) apart. */
+  const legendOf = (signals: number[]): LegendItem[] | undefined => {
+    if (!stepped || signals.length < 2) return undefined;
+    return [
+      ...signals.map((v, si) => ({ label: d.variables[v].name, color: '#333333', dash: DASHES[si % DASHES.length] })),
+      ...d.runs.flatMap((_, k) => (hidden.has(k) ? [] : [{ label: runLabel(k), color: colors[k] }])),
+    ];
+  };
 
   const panels: PanelModel[] = [];
-  const panel = (key: string, series: Series[], yTitle: string, yUnit: string, part?: 'mag' | 'phase'): PanelModel => {
+  const panel = (key: string, series: Series[], yTitle: string, yUnit: string, part?: 'mag' | 'phase', legend?: LegendItem[]): PanelModel => {
     const a = s.yAxes[key] ?? { range: null, log: false };
-    return { key, part, series, yTitle, yUnit, yRange: a.range, yLog: a.log && logAllowed(yUnit) && hasPositive(series, 'y') };
+    return { key, part, series, yTitle, yUnit, yRange: a.range, yLog: a.log && logAllowed(yUnit) && hasPositive(series, 'y'), legend };
   };
   s.panels.forEach((signals, k) => {
     if (signals.length === 0) return;
     const names = join(signals.map((v) => d.variables[v].name));
     if (s.mode === 'bode') {
-      panels.push(panel(`${k}:mag`, lines(signals, 'mag'), `${names} ${words.magnitude}`, 'dB', 'mag'));
-      panels.push(panel(`${k}:phase`, lines(signals, 'phase'), `${names} ${words.phase}`, '°', 'phase'));
+      panels.push(panel(`${k}:mag`, lines(signals, 'mag'), `${names} ${words.magnitude}`, 'dB', 'mag', legendOf(signals)));
+      panels.push(panel(`${k}:phase`, lines(signals, 'phase'), `${names} ${words.phase}`, '°', 'phase', legendOf(signals)));
     } else {
       const units = new Set(signals.map((v) => d.variables[v].unit));
-      panels.push(panel(String(k), lines(signals, 'value'), names, units.size === 1 ? [...units][0] : ''));
+      panels.push(panel(String(k), lines(signals, 'value'), names, units.size === 1 ? [...units][0] : '', undefined, legendOf(signals)));
     }
   });
   const all = panels.flatMap((p) => p.series);
@@ -273,6 +296,7 @@ export function buildFigure(d: RawData, s: ViewState, words: FigureWords): Figur
     xRange: s.xAxis.range,
     grid: s.grid,
     minorGrid: s.minorGrid,
+    legend: s.legend,
     xy: s.mode === 'xy',
     xTitle: d.variables[xVar].name,
     xUnit: d.variables[xVar].unit,
@@ -405,4 +429,19 @@ export function measurements(f: FigureModel, x0: number, x1: number, words: { ma
     }
   }
   return rows;
+}
+
+/**
+ * Show or hide .step run k. The last shown run cannot be hidden (an empty
+ * plot helps no one): returns false then.
+ */
+export function toggleRun(s: ViewState, k: number, show: boolean, runs: number): boolean {
+  const hidden = new Set(s.hiddenRuns);
+  if (show) hidden.delete(k);
+  else {
+    if (hidden.size >= runs - 1 && !hidden.has(k)) return false;
+    hidden.add(k);
+  }
+  s.hiddenRuns = [...hidden].sort((a, b) => a - b);
+  return true;
 }

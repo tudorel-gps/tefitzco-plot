@@ -37,11 +37,14 @@ purpose: no fits of measurements (lab tool), no calculations with units
   margins.
 - **Stage 6** (done): measurements panel: min, max, p-p of every line over
   the visible range; over time also mean, RMS and frequency.
-- **Stage 7** (next, waiting for the owner's go-ahead): .step colours and
-  legend (mostly done in stage 2: check what is missing).
-- Later stages, in the order of the specification: .step colours and legend, report styling, exports (SVG, PNG 2x/4x,
-  PDF-friendly SVG, clipboard, CSV of the visible data), min/max decimation
-  for 1M+ points, the LTspice waveform-viewer text export.
+- **Stage 7** (done): .step runs: a run has one colour in every plot,
+  signals of one plot differ by dash; more than 7 runs use viridis in step
+  order; runs can be hidden (All / First only); the legend goes in the
+  emptiest corner of the plot or under the figure, or is hidden.
+- **Stage 8** (next, waiting for the owner's go-ahead): report styling.
+- Later stages, in the order of the specification: report styling, exports
+  (SVG, PNG 2x/4x, PDF-friendly SVG, clipboard, CSV of the visible data),
+  the LTspice waveform-viewer text export, final quality pass.
 
 ### What exists
 
@@ -161,6 +164,21 @@ npm run preview
   full period in view. Not given over frequency or a DC sweep (mean and
   RMS are not either: only min, max, p-p there). In X-Y, measurements are
   over the whole run, since the visible window is in the x signal.
+- **Colour = run, dash = signal** (with .step): reading a run across
+  stacked plots needs the same colour everywhere. With several signals in a
+  plot the legend lists the signals (grey, by dash) and the runs (by
+  colour) apart: 2 signals × 10 runs give 12 entries, not 20. Without
+  .step, colours go to signals, with dashes only after 7 signals.
+- **Many runs**: up to 7, the Okabe–Ito palette; more, viridis from 0 to
+  0.8 (the yellow end is too pale on white), dark to light in step order,
+  so the colour also reads as the parameter's order.
+- **Legend placement** ('auto'): inside each plot while it has at most 6
+  entries, in the corner (top right, top left, bottom right, bottom left)
+  that covers the fewest drawn points; otherwise once under the figure,
+  in columns. The user can force "in the plot", "under the plot" or
+  "hidden".
+- **Hidden runs** are left out of the plot, the cursor table and the
+  measurements; the last one shown cannot be hidden (its box is disabled).
 - **The axes table updates in place** instead of being rebuilt, so Tab
   moves on normally while typing (found by testing with the keyboard:
   a rebuild lost the focus).
@@ -187,6 +205,10 @@ npm run preview
   in AC or DC analyses, stepped FastAccess files, `.raw` files over a few
   hundred kB (the largest sample is 0.9 MB), files from LTspice versions
   other than 26.1.1, LTspice for macOS.
+- Stage 7 checked in the preview: rc_step10 (10 runs, viridis, legend
+  under the plot), rc_step with V(in) and V(out) (legend of 5 entries in
+  the empty bottom-right corner), hiding runs by mouse and keyboard, the
+  four legend choices.
 - Stage 6 checked against hand calculations: waves_tran.raw (sine mean
   0.5 V, RMS 0.86603 V; pulse mean 0.5 V, RMS 0.99933 V; 1 kHz; a 0.2 to
   2.7 ms zoom: 0.5393 V and 0.4404 V means) in tests and in the preview;
@@ -215,5 +237,5 @@ npm run preview
 
 ## What is next
 
-- Stage 7: .step colours and legend: see what is still missing (legend
-  placement over the curves, many runs).
+- Stage 8: report styling: editable title, axis labels and units, line
+  width, colours, font size, light/dark interface (the figure stays white).

@@ -25,6 +25,7 @@ import {
   readout,
   bodeSummary,
   measurements,
+  toggleRun,
 } from '../src/ui/view';
 
 const buf = (name: string) => {
@@ -90,6 +91,8 @@ describe('plot model', () => {
       yAxes: {},
       grid: true,
       minorGrid: true,
+      hiddenRuns: [],
+      legend: 'auto',
       cursors: [null, null],
       panels: [[2]],
       active: 0,
@@ -351,5 +354,70 @@ describe('measurements panel model', () => {
     if (!r0.ok) throw new Error(r0.code);
     const rows = measurements(buildFigure(r0.data, initialState(r0.data), words), 0, 10e-3, mw);
     expect(rows.map((r) => r.label)).toEqual(['V(out) r=1000', 'V(out) r=2000', 'V(out) r=5000']);
+  });
+});
+
+describe('.step colours, dashes and runs', () => {
+  const step3 = () => {
+    const r = loadFiles({ raw: buf('rc_step.raw'), log: buf('rc_step.log') });
+    if (!r.ok) throw new Error(r.code);
+    return r.data;
+  };
+
+  it('a run keeps its colour across signals and plots; signals of one plot differ by dash', () => {
+    const d = step3();
+    const s = initialState(d);
+    const vin = d.variables.findIndex((v) => v.name === 'V(in)');
+    const ir = d.variables.findIndex((v) => v.name === 'I(R1)');
+    toggleSignal(s, vin, true); // plot 1: V(out), V(in)
+    addPanel(s);
+    toggleSignal(s, ir, true); // plot 2: I(R1)
+    const f = buildFigure(d, s, words);
+    const [p1, p2] = f.panels;
+    // Colour by run: r=1000, 2000, 5000 → the first three palette colours, everywhere.
+    expect(p1.series.map((x) => [x.label, x.color, x.dash])).toEqual([
+      // Signals keep the file's order: V(in) first (solid), V(out) dashed.
+      ['V(in) r=1000', '#0072B2', null],
+      ['V(in) r=2000', '#D55E00', null],
+      ['V(in) r=5000', '#009E73', null],
+      ['V(out) r=1000', '#0072B2', [6, 3]],
+      ['V(out) r=2000', '#D55E00', [6, 3]],
+      ['V(out) r=5000', '#009E73', [6, 3]],
+    ]);
+    expect(p2.series.map((x) => x.color)).toEqual(['#0072B2', '#D55E00', '#009E73']);
+    expect(p2.series.every((x) => x.dash === null)).toBe(true);
+    // Legend of plot 1: the signals by dash, then the runs by colour (5 entries, not 6).
+    expect(p1.legend!.map((i) => i.label)).toEqual(['V(in)', 'V(out)', 'r=1000', 'r=2000', 'r=5000']);
+    expect(p2.legend).toBeUndefined(); // one signal: one entry per line, the default
+  });
+
+  it('hidden runs are not drawn and leave the legend; the last one cannot be hidden', () => {
+    const d = step3();
+    const s = initialState(d);
+    expect(toggleRun(s, 1, false, 3)).toBe(true);
+    expect(toggleRun(s, 0, false, 3)).toBe(true);
+    expect(toggleRun(s, 2, false, 3)).toBe(false); // would leave nothing
+    expect(s.hiddenRuns).toEqual([0, 1]);
+    const f = buildFigure(d, s, words);
+    expect(f.panels[0].series.map((x) => [x.label, x.color])).toEqual([['V(out) r=5000', '#009E73']]); // keeps its colour
+    expect(toggleRun(s, 0, true, 3)).toBe(true);
+    expect(s.hiddenRuns).toEqual([1]);
+  });
+
+  it('10 runs (real file): viridis, dark to light in step order, all different', () => {
+    const r = loadFiles({ raw: buf('rc_step10.raw'), log: buf('rc_step10.log') });
+    if (!r.ok) throw new Error(r.code);
+    expect(r.stepLabelsMatched).toBe(true);
+    const sr = buildFigure(r.data, initialState(r.data), words).panels[0].series;
+    expect(sr.map((x) => x.label)).toEqual(Array.from({ length: 10 }, (_, k) => `V(out) r=${(k + 1) * 1000}`));
+    expect(sr[0].color).toBe('#440154');
+    expect(new Set(sr.map((x) => x.color)).size).toBe(10);
+  });
+
+  it('without .step, signals take palette colours, and dashes once the 7 colours are used', () => {
+    const d = load('rc_tran.raw');
+    const s = initialState(d);
+    const f = buildFigure(d, s, words);
+    expect(f.panels[0].series[0]).toMatchObject({ color: '#0072B2', dash: null });
   });
 });

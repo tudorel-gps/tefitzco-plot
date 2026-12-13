@@ -231,3 +231,10 @@ body.dragging .open { border-color: var(--accent); background: color-mix(in srgb
 .bode-results ul { margin: 0; padding-left: 0; list-style: none; }
 .bode-results li { margin: 0.3rem 0; font-size: 0.92rem; }
 .bode-results strong { font-family: var(--mono); margin-right: 0.5rem; }
+.runs { margin: 0.8rem 0 0; padding: 0.4rem 0.5rem; border: 1px solid var(--rule); border-radius: 6px; }
+.runs legend { font-weight: 600; padding: 0 0.3rem; }
+.run-buttons { display: flex; gap: 0.4rem; margin: 0.2rem 0 0; }
+.run-buttons button { font: inherit; font-size: 0.85rem; cursor: pointer; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; padding: 0.1rem 0.5rem; }
+.runs .swatch { margin-right: 0; }
+.runs input:disabled + .swatch { opacity: 0.8; }
+.axes-grid select { font: inherit; margin-left: 0.3rem; }

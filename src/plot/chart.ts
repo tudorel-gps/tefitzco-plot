@@ -22,9 +22,54 @@ import {
  */
 export const PALETTE = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#000000'];
 
+/**
+ * Dash patterns (in units of the line width) that tell lines of the same
+ * colour apart: with .step, colour is the run and the dash is the signal.
+ */
+export const DASHES: (number[] | null)[] = [null, [6, 3], [1.5, 2.5], [8, 3, 1.5, 3]];
+
+/**
+ * Viridis (van der Walt and Smith, matplotlib), as stops every 0.1. A
+ * sequential scale that stays readable for colour-blind readers and in
+ * grey print; it is used for many .step runs, ordered like the runs.
+ */
+const VIRIDIS = ['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725'];
+
+/** Colour at t in [0, 1] of viridis, interpolated in RGB between the stops. */
+export function viridis(t: number): string {
+  const u = Math.max(0, Math.min(1, t)) * (VIRIDIS.length - 1);
+  const i = Math.min(VIRIDIS.length - 2, Math.floor(u));
+  const f = u - i;
+  const rgb = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  const a = rgb(VIRIDIS[i]);
+  const b = rgb(VIRIDIS[i + 1]);
+  return `#${a.map((v, k) => Math.round(v + f * (b[k] - v)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Colours for n .step runs: the qualitative palette while it lasts (7),
+ * else viridis from dark violet to green (stopping at 0.8: the yellow end
+ * is too pale on white), so neighbouring runs get neighbouring colours.
+ */
+export function runColors(n: number): string[] {
+  if (n <= PALETTE.length) return PALETTE.slice(0, n);
+  return Array.from({ length: n }, (_, k) => viridis((0.8 * k) / (n - 1)));
+}
+
+export interface LegendItem {
+  label: string;
+  color: string;
+  dash?: number[] | null;
+}
+
+/** Where the legend goes: inside the plot in its emptiest corner, under the figure, or nowhere. */
+export type LegendPlace = 'auto' | 'inside' | 'below' | 'off';
+
 export interface Series {
   label: string;
   color: string;
+  /** Dash pattern in line widths, or null/undefined for solid. */
+  dash?: number[] | null;
   x: ArrayLike<number>;
   y: ArrayLike<number>;
   /** Point range [start, end) to draw: one .step run, or everything. */
@@ -41,6 +86,42 @@ export interface Panel {
   /** Manual range, or null for automatic (fitted to the visible data). */
   yRange: [number, number] | null;
   yLog: boolean;
+  /** Legend entries; by default one per series when there is more than one. */
+  legend?: LegendItem[];
+}
+
+/** The legend entries of a panel (none for a single line). */
+export function legendItems(p: Panel): LegendItem[] {
+  if (p.legend) return p.legend;
+  return p.series.length > 1 ? p.series.map((s) => ({ label: s.label, color: s.color, dash: s.dash })) : [];
+}
+
+/** More entries than this: in 'auto', the legend goes under the figure. */
+export const INSIDE_MAX = 6;
+
+/**
+ * The corner of a w × h plot where a legend box of bw × bh covers the
+ * fewest drawn points (pixel positions relative to the plot's top left).
+ * Ties keep the earlier corner: top right, top left, bottom right, bottom left.
+ */
+export function bestCorner(points: [number, number][], w: number, h: number, bw: number, bh: number, pad = 6): { x: number; y: number } {
+  const corners = [
+    { x: w - bw - pad, y: pad },
+    { x: pad, y: pad },
+    { x: w - bw - pad, y: h - bh - pad },
+    { x: pad, y: h - bh - pad },
+  ];
+  let best = corners[0];
+  let bestN = Infinity;
+  for (const c of corners) {
+    let k = 0;
+    for (const [px, py] of points) if (px >= c.x && px <= c.x + bw && py >= c.y && py <= c.y + bh) k++;
+    if (k < bestN) {
+      bestN = k;
+      best = c;
+    }
+  }
+  return best;
 }
 
 export interface FigureOptions {
@@ -65,6 +146,7 @@ export interface FigureOptions {
   cursors?: { label: string; at: number }[];
   /** Interpolate the sweep variable in log10 (frequency on a Bode plot). */
   paramLog?: boolean;
+  legend?: LegendPlace;
 }
 
 /** Where things were drawn: lets the page turn a mouse position into data. */
@@ -216,7 +298,30 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
   const ph = panelHeight(o.width, n);
   const gap = Math.round(fs * 0.9);
   const top = 12;
-  const bottom = Math.round(fs * 3.6);
+  const rowH = fs * 1.4;
+  const swatchW = 30;
+  const charW = fs * 0.6;
+
+  // Legend: inside each plot when short enough, else once under the figure
+  // (the entries of every plot, each once), in as many columns as fit.
+  const place = o.legend ?? 'auto';
+  const perPanel = panels.map(legendItems);
+  const inside = place === 'inside' || (place === 'auto' && perPanel.every((l) => l.length <= INSIDE_MAX));
+  const below: LegendItem[] = [];
+  if (place !== 'off' && !inside) {
+    const seen = new Set<string>();
+    for (const it of perPanel.flat()) {
+      const key = `${it.label}|${it.color}|${(it.dash ?? []).join(',')}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        below.push(it);
+      }
+    }
+  }
+  const itemW = swatchW + Math.max(0, ...below.map((i) => i.label.length)) * charW + 18;
+  const cols = Math.max(1, Math.floor((o.width - 40) / itemW));
+  const belowRows = Math.ceil(below.length / cols);
+  const bottom = Math.round(fs * 3.6) + (belowRows ? Math.round(belowRows * rowH + fs * 0.4) : 0);
   const height = top + n * ph + (n - 1) * gap + bottom;
   const svg = el('svg', {
     xmlns: SVG_NS,
@@ -308,6 +413,8 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
     el('rect', { x: left, y: py0, width: pw, height: ph }, clip);
     const lines = el('g', { 'clip-path': `url(#${clipId})`, fill: 'none', 'stroke-width': o.lineWidth, 'stroke-linejoin': 'round' }, svg);
     const ok = (xv: number, yv: number) => usable(xv, o.xLog) && usable(yv, p.yLog);
+    // Drawn points relative to the panel, for placing the legend where it hides least.
+    const drawn: [number, number][] = [];
     for (const s of p.series) {
       let d;
       if (o.xy) {
@@ -331,8 +438,11 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
         const py = Math.max(-1e5, Math.min(1e5, Y(yv)));
         path += `${pen ? 'L' : 'M'}${px.toFixed(1)} ${py.toFixed(1)}`;
         pen = true;
+        drawn.push([px - left, py - py0]);
       }
-      el('path', { d: path, stroke: s.color }, lines);
+      const attrs: Record<string, string | number> = { d: path, stroke: s.color };
+      if (s.dash) attrs['stroke-dasharray'] = s.dash.map((v) => v * o.lineWidth).join(' ');
+      el('path', attrs, lines);
     }
 
     // Cursor markers: where each line is at each cursor (full data, interpolated).
@@ -348,21 +458,15 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
       }
     }
 
-    // Legend (top right, inside the panel) when there is more than one line.
-    if (p.series.length > 1) {
-      const rowH = fs * 1.4;
-      const textW = Math.max(...p.series.map((s) => s.label.length)) * fs * 0.6;
-      const w = 28 + textW + 10;
-      const h = rowH * p.series.length + 6;
-      const gx = left + pw - w - 6;
-      const gy = py0 + 6;
+    // Legend inside the panel, in the corner that hides the fewest drawn points.
+    const items = perPanel[k];
+    if (inside && items.length > 0) {
+      const w = swatchW + Math.max(...items.map((s) => s.label.length)) * charW + 10;
+      const h = rowH * items.length + 6;
+      const c = bestCorner(drawn, pw, ph, w, h);
       const g = el('g', {}, svg);
-      el('rect', { x: gx, y: gy, width: w, height: h, fill: '#ffffff', 'fill-opacity': 0.9, stroke: '#bbbbbb' }, g);
-      p.series.forEach((s, i) => {
-        const ry = gy + 3 + rowH * (i + 0.5);
-        el('line', { x1: gx + 6, x2: gx + 22, y1: ry, y2: ry, stroke: s.color, 'stroke-width': Math.max(2, o.lineWidth) }, g);
-        text(g, s.label, { x: gx + 28, y: ry, 'dominant-baseline': 'middle', fill: '#222222' });
-      });
+      el('rect', { x: left + c.x, y: py0 + c.y, width: w, height: h, fill: '#ffffff', 'fill-opacity': 0.9, stroke: '#bbbbbb' }, g);
+      items.forEach((s, i) => legendRow(g, s, left + c.x + 6, py0 + c.y + 3 + rowH * (i + 0.5)));
     }
   });
 
@@ -371,9 +475,9 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
     const y0 = top;
     const y1 = top + n * ph + (n - 1) * gap;
     for (const c of cursors) {
-      const inside = !o.xy && c.at >= xa && c.at <= xb && (!o.xLog || c.at > 0);
-      layout.cursorPx.push(inside ? X(c.at) : null);
-      if (!inside) continue;
+      const onScreen = !o.xy && c.at >= xa && c.at <= xb && (!o.xLog || c.at > 0);
+      layout.cursorPx.push(onScreen ? X(c.at) : null);
+      if (!onScreen) continue;
       const cx = X(c.at).toFixed(1);
       el('line', { x1: cx, x2: cx, y1: y0, y2: y1, stroke: '#333333', 'stroke-width': 1, 'stroke-dasharray': '5 3' }, svg);
       el('rect', { x: X(c.at) - fs * 0.55, y: y0, width: fs * 1.1, height: fs * 1.25, fill: '#333333' }, svg);
@@ -382,9 +486,23 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
   }
 
   if (panels.length > 0) {
-    text(labels, axisTitle(o.xTitle, xt.unitText), { x: left + pw / 2, y: height - fs * 0.6, 'text-anchor': 'middle' });
+    const titleY = top + n * ph + (n - 1) * gap + Math.round(fs * 3.6) - fs * 0.6;
+    text(labels, axisTitle(o.xTitle, xt.unitText), { x: left + pw / 2, y: titleY, 'text-anchor': 'middle' });
+    // Legend under the figure, filled row by row, centred.
+    const g = el('g', {}, svg);
+    const used = Math.min(cols, below.length) * itemW;
+    const x0 = Math.max(4, (o.width - used) / 2);
+    below.forEach((it, i) => legendRow(g, it, x0 + (i % cols) * itemW, titleY + fs * 0.4 + rowH * (Math.floor(i / cols) + 0.5)));
   }
   return { svg, layout };
+
+  function legendRow(g: SVGElement, it: LegendItem, x: number, y: number): void {
+    const lw = Math.max(2, o.lineWidth);
+    const a: Record<string, string | number> = { x1: x, x2: x + swatchW - 8, y1: y, y2: y, stroke: it.color, 'stroke-width': lw };
+    if (it.dash) a['stroke-dasharray'] = it.dash.map((v) => v * lw).join(' ');
+    el('line', a, g);
+    text(g, it.label, { x: x + swatchW - 2, y, 'dominant-baseline': 'middle', fill: '#222222' });
+  }
 }
 
 /** The data x under a pixel x of the figure (for zooming with the mouse). */

@@ -1,7 +1,7 @@
 import './style.css';
 import { WORDS, applyWords, fill, initialLang, type Lang, type Words } from './i18n';
 import { nearestPoint } from './analysis/interp';
-import { pixelMapper, renderFigure, xAtPixel, type FigureLayout } from './plot/chart';
+import { pixelMapper, renderFigure, runColors, xAtPixel, type FigureLayout, type LegendPlace } from './plot/chart';
 import { formatSI, parseSI } from './plot/ticks';
 import { applyTheme, loadPrefs, savePrefs, type ThemePref } from './prefs';
 import { parseInWorker } from './raw/client';
@@ -14,6 +14,7 @@ import {
   bodeSummary,
   buildFigure,
   measurements,
+  toggleRun,
   readout,
   filterSignals,
   hasPositive,
@@ -72,6 +73,11 @@ const axesPanel = $<HTMLDetailsElement>('axes-panel');
 const axesRows = $<HTMLTableSectionElement>('axes-rows');
 const gridEl = $<HTMLInputElement>('grid');
 const minorGridEl = $<HTMLInputElement>('minor-grid');
+const legendPlaceEl = $<HTMLSelectElement>('legend-place');
+const runsBox = $<HTMLFieldSetElement>('runs-box');
+const runList = $<HTMLUListElement>('run-list');
+const runsAllBtn = $<HTMLButtonElement>('runs-all');
+const runsFirstBtn = $<HTMLButtonElement>('runs-first');
 const opTable = $<HTMLTableElement>('op-table');
 
 const prefs = loadPrefs();
@@ -221,7 +227,46 @@ function renderTools(): void {
   addPanelBtn.disabled = v.panels.length >= MAX_PANELS;
   gridEl.checked = v.grid;
   minorGridEl.checked = v.minorGrid;
+  legendPlaceEl.value = v.legend;
   removePanelBtn.hidden = v.panels.length < 2;
+  renderRuns();
+}
+
+/** The .step runs, each with its colour, to show or hide. */
+function renderRuns(): void {
+  if (!doc) return;
+  const d = doc.data;
+  const v = doc.view;
+  runsBox.hidden = d.runs.length < 2;
+  if (runsBox.hidden) return;
+  const colors = runColors(d.runs.length);
+  const hidden = new Set(v.hiddenRuns);
+  runList.replaceChildren(
+    ...d.runs.map((r, k) => {
+      const li = document.createElement('li');
+      const label = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !hidden.has(k);
+      // The last run shown cannot be hidden.
+      cb.disabled = cb.checked && hidden.size === d.runs.length - 1;
+      cb.addEventListener('change', () => {
+        toggleRun(v, k, cb.checked, d.runs.length);
+        renderRuns();
+        runList.querySelectorAll('input')[k]?.focus();
+        renderPlot();
+      });
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.style.background = colors[k];
+      const name = document.createElement('span');
+      name.className = 'sig-name';
+      name.textContent = r.label ?? fill(w().runN, { n: k + 1 });
+      label.append(cb, sw, name);
+      li.append(label);
+      return li;
+    }),
+  );
 }
 
 function renderSignals(): void {
@@ -302,6 +347,7 @@ function renderPlot(): void {
     format: fmt(),
     description: f.panels.map((p) => fill(w().chartDesc, { y: p.yTitle, x: f.xTitle })).join('; '),
     emptyText: w().chooseSignal,
+    legend: f.legend,
     cursors: drawnCursorSlots.map((i) => ({ label: i === 0 ? 'A' : 'B', at: view.cursors[i]! })),
     paramLog: f.paramLog,
   });
@@ -638,6 +684,23 @@ gridEl.addEventListener('change', () => {
 minorGridEl.addEventListener('change', () => {
   if (!doc) return;
   doc.view.minorGrid = minorGridEl.checked;
+  renderPlot();
+});
+legendPlaceEl.addEventListener('change', () => {
+  if (!doc) return;
+  doc.view.legend = legendPlaceEl.value as LegendPlace;
+  renderPlot();
+});
+runsAllBtn.addEventListener('click', () => {
+  if (!doc) return;
+  doc.view.hiddenRuns = [];
+  renderRuns();
+  renderPlot();
+});
+runsFirstBtn.addEventListener('click', () => {
+  if (!doc) return;
+  doc.view.hiddenRuns = doc.data.runs.map((_, k) => k).slice(1);
+  renderRuns();
   renderPlot();
 });
 

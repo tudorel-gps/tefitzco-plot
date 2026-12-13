@@ -24,6 +24,10 @@ uses [Semantic Versioning](https://semver.org/).
   axes; Bode plots (magnitude and unwrapped phase, phase ticks in steps of
   15/30/45/90°); X-Y plots with any signal as x, drawn fast even when the
   curve retraces itself a thousand times.
+- Stage 7: .step runs keep one colour across plots, signals differ by
+  dash; viridis for more than 7 runs; show or hide runs; legend in the
+  emptiest corner or under the figure (or forced / hidden). New LTspice
+  sample with 10 runs.
 - Stage 6: measurements panel over the visible range: min, max, p-p; over
   time also mean and RMS (time-weighted) and frequency. New LTspice
   sample: a sine and a pulse with known values.

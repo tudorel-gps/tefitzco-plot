@@ -5,7 +5,7 @@ files) into clean plots for reports. Free, open source (MIT), and entirely in
 your browser: files never leave your computer. Planned address:
 **plot.tefitzco.com**.
 
-> **Status: in development, stage 6 of several.** Open a .raw file (and its
+> **Status: in development, stage 7 of several.** Open a .raw file (and its
 > .log for .step values), pick signals from a searchable list, and plot
 > them in stacked plots, as a Bode plot or as X-Y, zoom, set the axes and
 > read values with two cursors and measurements. Styling and exports are
@@ -35,6 +35,11 @@ your browser: files never leave your computer. Planned address:
 7. **Measurements**: min, max and peak-to-peak of every line over what is
    in view; over time also the mean, RMS (both averaged over time, as the
    simulation step is not constant) and frequency.
+8. **.step runs**: each run keeps one colour in every plot; several
+   signals in one plot are told apart by dashes. Tick runs on or off in
+   **Runs (.step)**. The legend finds the emptiest corner of the plot, or
+   goes under it when long; **Axes and grid → Legend** can force either,
+   or hide it.
 
 Large files are fine: the file is parsed in a background worker and lines
 are drawn from at most four points per pixel column, peaks kept.

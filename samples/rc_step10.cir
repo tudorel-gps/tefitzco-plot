@@ -1,0 +1,7 @@
+* RC charge, R stepped over 10 values (1k to 10k), C = 1 uF: more runs than palette colours
+V1 in 0 PULSE(0 5 0 1n 1n 1 2)
+R1 in out {R}
+C1 out 0 1u
+.step param R 1k 10k 1k
+.tran 0 20m 0 20u
+.end

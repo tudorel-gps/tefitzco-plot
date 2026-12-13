@@ -57,6 +57,14 @@
           <input id="signal-search" type="search" autocomplete="off" data-i18n-placeholder="searchSignals" data-i18n-label="searchSignals" />
           <ul id="signal-list" class="signal-list"></ul>
           <p id="no-match" class="hint" data-i18n="noMatch" hidden>No signal matches.</p>
+          <fieldset id="runs-box" class="runs" hidden>
+            <legend data-i18n="runsTitle">Runs (.step)</legend>
+            <p class="run-buttons">
+              <button type="button" id="runs-all" data-i18n="runsAll">All</button>
+              <button type="button" id="runs-first" data-i18n="runsFirst">First only</button>
+            </p>
+            <ul id="run-list" class="signal-list"></ul>
+          </fieldset>
         </aside>
         <section class="plot-area">
           <div class="plot-tools" id="plot-tools">
@@ -122,6 +130,15 @@
             <p class="axes-grid">
               <label><input type="checkbox" id="grid" /> <span data-i18n="grid">Grid</span></label>
               <label><input type="checkbox" id="minor-grid" /> <span data-i18n="minorGrid">Minor grid</span></label>
+              <label
+                ><span data-i18n="legendPlace">Legend</span>
+                <select id="legend-place">
+                  <option value="auto" data-i18n="legendAuto">Automatic</option>
+                  <option value="inside" data-i18n="legendInside">In the plot</option>
+                  <option value="below" data-i18n="legendBelow">Under the plot</option>
+                  <option value="off" data-i18n="legendOff">Hidden</option>
+                </select></label
+              >
             </p>
           </details>
           <table id="op-table" class="op-table" hidden>
