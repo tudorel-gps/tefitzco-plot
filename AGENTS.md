@@ -21,6 +21,8 @@ first**: it has the status, the design decisions and the known issues.
   `src/main.ts`: the page (DOM, events).
 - `src/export/files.ts`: SVG, SVG for PDF and CSV text.
 - `src/i18n.ts`: every visible string, EN and RO. `src/site.ts`: links.
+- `src/pwa.ts` + the plugin in `vite.config.ts`: the offline service worker
+  (`sw.js`, written by the build). `scripts/icons.mjs`: the app icons.
 - `samples/`: real LTspice files and how they were made; `tests/` uses them.
 
 ## Rules
