@@ -1,0 +1,8 @@
+* DC sweep of a 1k/2k divider plus diode load
+V1 in 0 0
+R1 in out 1k
+R2 out 0 2k
+D1 out 0 D
+.model D D
+.dc V1 0 5 0.01
+.end

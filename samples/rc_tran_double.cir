@@ -1,0 +1,7 @@
+* RC charge: R=1k, C=1u, tau = 1 ms, 5 V step at t=0
+V1 in 0 PULSE(0 5 0 1n 1n 1 2)
+R1 in out 1k
+C1 out 0 1u
+.tran 0 5m 0 1u
+.options numdgt=15
+.end

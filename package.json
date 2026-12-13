@@ -1,16 +1,16 @@
 {
-  "name": "tool-template",
+  "name": "tefitzco-plot",
   "version": "0.1.0",
   "private": true,
-  "description": "Starting point for a Tefitzco tool: Vite, TypeScript, Vitest, English/Romanian, light/dark mode.",
+  "description": "Turns LTspice simulation results into report-ready plots, in the browser.",
   "license": "MIT",
-  "homepage": "https://github.com/tudorel-gps/tool-template",
+  "homepage": "https://github.com/tudorel-gps/tefitzco-plot",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tudorel-gps/tool-template.git"
+    "url": "git+https://github.com/tudorel-gps/tefitzco-plot.git"
   },
   "bugs": {
-    "url": "https://github.com/tudorel-gps/tool-template/issues"
+    "url": "https://github.com/tudorel-gps/tefitzco-plot/issues"
   },
   "author": "Tefitzco <contact@tefitzco.com>",
   "type": "module",
@@ -27,6 +27,7 @@
     "lint": "oxlint --max-warnings 0 ."
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "oxlint": "^1.97.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
