@@ -1,0 +1,6 @@
+* DC sweep of a 4.7k/2.2k divider, no load: V(out) = V(in) * 2.2/6.9
+V1 in 0 0
+R1 in out 4.7k
+R2 out 0 2.2k
+.dc V1 0 5 0.05
+.end

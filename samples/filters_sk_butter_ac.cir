@@ -1,0 +1,11 @@
+* Sallen-Key low-pass, Butterworth, fc = 1 kHz, as designed by Filter Studio
+* (C2 = 10 nF entered, E12): R1 = 15k, R2 = 8.2k, C1 = 22n, C2 = 10n.
+* Ideal unity-gain buffer for the op-amp.
+V1 in 0 AC 1
+R1 in a 15k
+R2 a p 8.2k
+C1 a out 22n
+C2 p 0 10n
+E1 out 0 p 0 1
+.ac dec 20 10 100k
+.end

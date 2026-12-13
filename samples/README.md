@@ -17,6 +17,8 @@ netlists next to them. The tests in `tests/raw.test.ts` read every file.
 | `rc_step10.raw` + `.log` | `-b` | RC charge with `.step param R 1k 10k 1k`: 10 runs, more than the 7 palette colours |
 | `waves_tran.raw` | `-b` | 1 kHz sine (0.5 V offset, 1 V amplitude) and 1 kHz pulse 0 to 2 V, 25 % duty, 10 ms: known mean, RMS, frequency |
 | `rlc_bandpass.raw` | `-b` | series RLC, output across R (10 mH, 1 µF, 100 Ω): two −3 dB points |
+| `filters_sk_butter_ac.raw` | `-b` | Sallen-Key low-pass designed by Filter Studio (Butterworth, fc = 1 kHz, E12: 15k, 8.2k, 22n, 10n), ideal buffer, `.ac dec 20 10 100k`; exported to `tests/fixtures/plot-filters_sk_butter_ac.csv` |
+| `divider47_dc.raw` | `-b` | `.dc V1 0 5 0.05`, 4.7 kΩ/2.2 kΩ divider, no load; exported to `tests/fixtures/plot-divider47_dc.csv` |
 | `loop3.raw` | `-b` | loop gain 100 / ((1 + jf/1k)(1 + jf/10k)(1 + jf/100k)), buffered RC poles: gain and phase margins |
 
 Two edits after LTspice wrote them, both outside the data:
@@ -36,3 +38,7 @@ To regenerate (Windows, LTspice installed in the default place):
 "%LOCALAPPDATA%\Programs\ADI\LTspice\LTspice.exe" -b rc_tran.cir
 "%LOCALAPPDATA%\Programs\ADI\LTspice\LTspice.exe" -b -ascii rc_tran_ascii.cir
 ```
+
+The Title line of `filters_sk_butter_ac.raw` and `divider47_dc.raw` was
+rewritten to `* <name>.cir`: LTspice writes the full local path of the
+netlist there.
