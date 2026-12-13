@@ -182,6 +182,17 @@ export function formatSI(v: number, unit: string, f: Format, digits = 4): string
   return numText(m, decimals, f) + (unitText ? ` ${unitText}` : '');
 }
 
+/**
+ * A value for tables: SI prefixes for physical units; for dB and degrees a
+ * fixed two decimals (−0.0001714 dB is 0.00 dB to anyone reading a report).
+ */
+export function formatValue(v: number, unit: string, f: Format): string {
+  if (!Number.isFinite(v)) return String(v);
+  if (unit === 'dB') return `${numText(v, 2, f)} dB`;
+  if (unit === '°') return `${numText(v, 2, f)}°`;
+  return formatSI(v, unit, f);
+}
+
 const PREFIX_VALUE: Record<string, number> = { f: -15, p: -12, n: -9, u: -6, µ: -6, μ: -6, m: -3, k: 3, K: 3, M: 6, G: 9, T: 12 };
 
 /**

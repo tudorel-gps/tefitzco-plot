@@ -2,7 +2,7 @@ import './style.css';
 import { WORDS, applyWords, fill, initialLang, type Lang, type Words } from './i18n';
 import { nearestPoint } from './analysis/interp';
 import { pixelMapper, renderFigure, runColors, xAtPixel, type FigureLayout, type LegendPlace } from './plot/chart';
-import { formatSI, parseSI } from './plot/ticks';
+import { formatSI, formatValue, numText, parseSI } from './plot/ticks';
 import { applyTheme, loadPrefs, savePrefs, type ThemePref } from './prefs';
 import { parseInWorker } from './raw/client';
 import type { Analysis, RawData, RawIssue } from './raw/parse';
@@ -15,6 +15,10 @@ import {
   buildFigure,
   measurements,
   toggleRun,
+  styleLines,
+  clampStyle,
+  FONT_SIZE,
+  LINE_WIDTH,
   readout,
   filterSignals,
   hasPositive,
@@ -74,6 +78,13 @@ const axesRows = $<HTMLTableSectionElement>('axes-rows');
 const gridEl = $<HTMLInputElement>('grid');
 const minorGridEl = $<HTMLInputElement>('minor-grid');
 const legendPlaceEl = $<HTMLSelectElement>('legend-place');
+const stylePanel = $<HTMLDetailsElement>('style-panel');
+const figTitleEl = $<HTMLInputElement>('fig-title');
+const fontSizeEl = $<HTMLInputElement>('font-size');
+const lineWidthEl = $<HTMLInputElement>('line-width');
+const labelRowsEl = $<HTMLTableSectionElement>('label-rows');
+const colorList = $<HTMLUListElement>('color-list');
+const resetColorsBtn = $<HTMLButtonElement>('reset-colors');
 const runsBox = $<HTMLFieldSetElement>('runs-box');
 const runList = $<HTMLUListElement>('run-list');
 const runsAllBtn = $<HTMLButtonElement>('runs-all');
@@ -182,6 +193,14 @@ async function openFiles(files: File[]): Promise<void> {
     data: res.data,
     view: initialState(res.data),
   };
+  // Line width and font size are a habit, not a property of the file: keep them.
+  if (doc) {
+    d.view.style.lineWidth = doc.view.style.lineWidth;
+    d.view.style.fontSize = doc.view.style.fontSize;
+  }
+  // A field being edited would otherwise keep the old file's text.
+  if (document.activeElement instanceof HTMLElement && document.activeElement.closest('.plot-area')) document.activeElement.blur();
+  colorList.dataset.sig = '';
   doc = d;
   searchEl.value = '';
   setStatus(() => fileSummary(d), d.data.warnings.length > 0);
@@ -342,8 +361,10 @@ function renderPlot(): void {
     xUnit: f.xUnit,
     grid: f.grid,
     minorGrid: f.minorGrid,
-    fontSize: 13,
-    lineWidth: 1.5,
+    fontSize: f.fontSize,
+    lineWidth: f.lineWidth,
+    title: f.title,
+    xUnitLabel: f.xUnitLabel,
     format: fmt(),
     description: f.panels.map((p) => fill(w().chartDesc, { y: p.yTitle, x: f.xTitle })).join('; '),
     emptyText: w().chooseSignal,
@@ -357,6 +378,7 @@ function renderPlot(): void {
   renderCursors(f);
   renderBode(f);
   renderMeasure(f, layout);
+  renderStyle(f);
   resetZoomBtn.disabled = !view.xAxis.range && !Object.values(view.yAxes).some((a) => a.range);
   zoomHint.hidden = !lastLayout;
   axesPanel.hidden = !lastLayout;
@@ -369,7 +391,7 @@ let lastFigure: FigureModel | undefined;
 let drawnCursorSlots: number[] = [];
 
 const dash = '—';
-const show = (v: number, unit: string) => (Number.isFinite(v) ? formatSI(v, unit, fmt()) : dash);
+const show = (v: number, unit: string) => (Number.isFinite(v) ? formatValue(v, unit, fmt()) : dash);
 
 /** The cursor fields and the table of values at the cursors. */
 function renderCursors(f: FigureModel): void {
@@ -465,6 +487,110 @@ function renderMeasure(f: FigureModel, L: FigureLayout): void {
       return tr;
     }),
   );
+}
+
+interface LabelRow {
+  tr: HTMLTableRowElement;
+  th: HTMLTableCellElement;
+  text: HTMLInputElement;
+  unit: HTMLInputElement;
+}
+const labelRows = new Map<string, LabelRow>();
+
+/** The report style panel: title, sizes, axis titles and units, line colours. */
+function renderStyle(f: FigureModel): void {
+  if (!doc) return;
+  const st = doc.view.style;
+  stylePanel.hidden = f.panels.length === 0;
+  if (stylePanel.hidden) return;
+  if (document.activeElement !== figTitleEl) figTitleEl.value = st.title;
+  if (document.activeElement !== fontSizeEl) fontSizeEl.value = String(st.fontSize);
+  if (document.activeElement !== lineWidthEl) lineWidthEl.value = numText(st.lineWidth, st.lineWidth % 1 ? 1 : 0, fmt());
+
+  // Axis rows: x, then each plot; kept between redraws so typing is not interrupted.
+  const axes = [
+    { key: 'x', name: `x: ${f.autoXTitle}`, title: f.autoXTitle, unit: f.xUnit },
+    ...f.panels.map((p) => ({ key: p.key, name: `y: ${p.autoTitle}`, title: p.autoTitle, unit: p.yUnit })),
+  ];
+  const keys = axes.map((a) => a.key);
+  for (const k of labelRows.keys()) if (!keys.includes(k)) labelRows.delete(k);
+  for (const a of axes) {
+    let row = labelRows.get(a.key);
+    if (!row) {
+      row = makeLabelRow(a.key);
+      labelRows.set(a.key, row);
+    }
+    const cur = st.labels[a.key] ?? { text: '', unit: '' };
+    row.th.textContent = a.name;
+    row.text.placeholder = a.title;
+    row.unit.placeholder = a.unit;
+    row.text.setAttribute('aria-label', `${a.name}: ${w().axLabel}`);
+    row.unit.setAttribute('aria-label', `${a.name}: ${w().axUnit}`);
+    if (document.activeElement !== row.text) row.text.value = cur.text;
+    if (document.activeElement !== row.unit) row.unit.value = cur.unit;
+  }
+  const order = axes.map((a) => labelRows.get(a.key)!.tr);
+  if (order.some((tr, i) => labelRowsEl.children[i] !== tr) || labelRowsEl.children.length !== order.length) {
+    labelRowsEl.replaceChildren(...order);
+  }
+
+  // Colours: one picker per run (.step) or per plotted signal.
+  const lines = styleLines(doc.data, f);
+  const sig = lines.map((l) => `${l.key}=${l.color}`).join(';');
+  if (colorList.dataset.sig !== sig && !colorList.contains(document.activeElement)) {
+    colorList.dataset.sig = sig;
+    colorList.replaceChildren(
+      ...lines.map((l) => {
+        const li = document.createElement('li');
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'color';
+        input.value = l.color.toLowerCase();
+        input.setAttribute('aria-label', fill(w().colorOf, { name: l.label }));
+        input.addEventListener('input', () => {
+          if (!doc) return;
+          doc.view.style.colors[l.key] = input.value;
+          renderPlot();
+        });
+        const name = document.createElement('span');
+        name.className = 'sig-name';
+        name.textContent = l.label;
+        label.append(input, name);
+        li.append(label);
+        return li;
+      }),
+    );
+  }
+  resetColorsBtn.disabled = Object.keys(st.colors).length === 0;
+}
+
+function makeLabelRow(key: string): LabelRow {
+  const tr = document.createElement('tr');
+  const th = document.createElement('th');
+  th.scope = 'row';
+  const cell = (input: HTMLInputElement) => {
+    const td = document.createElement('td');
+    td.append(input);
+    return td;
+  };
+  const mk = (field: 'text' | 'unit') => {
+    const i = document.createElement('input');
+    i.type = 'text';
+    i.autocomplete = 'off';
+    i.addEventListener('input', () => {
+      if (!doc) return;
+      const cur = doc.view.style.labels[key] ?? { text: '', unit: '' };
+      cur[field] = i.value;
+      doc.view.style.labels[key] = cur;
+      renderPlot();
+    });
+    return i;
+  };
+  const text = mk('text');
+  const unit = mk('unit');
+  unit.className = 'unit-input';
+  tr.append(th, cell(text), cell(unit));
+  return { tr, th, text, unit };
 }
 
 /** −3 dB points and margins under a Bode plot. */
@@ -684,6 +810,31 @@ gridEl.addEventListener('change', () => {
 minorGridEl.addEventListener('change', () => {
   if (!doc) return;
   doc.view.minorGrid = minorGridEl.checked;
+  renderPlot();
+});
+figTitleEl.addEventListener('input', () => {
+  if (!doc) return;
+  doc.view.style.title = figTitleEl.value;
+  renderPlot();
+});
+fontSizeEl.addEventListener('change', () => {
+  if (!doc) return;
+  const v = parseSI(fontSizeEl.value);
+  // Unreadable text keeps the previous size.
+  if (Number.isFinite(v)) doc.view.style.fontSize = Math.round(clampStyle(v, FONT_SIZE));
+  fontSizeEl.value = String(doc.view.style.fontSize);
+  renderPlot();
+});
+lineWidthEl.addEventListener('change', () => {
+  if (!doc) return;
+  const v = parseSI(lineWidthEl.value); // accepts "2,5" as well as "2.5"
+  if (Number.isFinite(v)) doc.view.style.lineWidth = clampStyle(v, LINE_WIDTH);
+  lineWidthEl.value = numText(doc.view.style.lineWidth, doc.view.style.lineWidth % 1 ? 1 : 0, fmt());
+  renderPlot();
+});
+resetColorsBtn.addEventListener('click', () => {
+  if (!doc) return;
+  doc.view.style.colors = {};
   renderPlot();
 });
 legendPlaceEl.addEventListener('change', () => {

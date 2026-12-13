@@ -26,6 +26,9 @@ import {
   bodeSummary,
   measurements,
   toggleRun,
+  styleLines,
+  clampStyle,
+  LINE_WIDTH,
 } from '../src/ui/view';
 
 const buf = (name: string) => {
@@ -93,6 +96,7 @@ describe('plot model', () => {
       minorGrid: true,
       hiddenRuns: [],
       legend: 'auto',
+      style: { title: '', labels: {}, colors: {}, lineWidth: 1.5, fontSize: 13 },
       cursors: [null, null],
       panels: [[2]],
       active: 0,
@@ -419,5 +423,60 @@ describe('.step colours, dashes and runs', () => {
     const s = initialState(d);
     const f = buildFigure(d, s, words);
     expect(f.panels[0].series[0]).toMatchObject({ color: '#0072B2', dash: null });
+  });
+});
+
+describe('report style', () => {
+  it('user titles and units replace the automatic ones; empty means automatic', () => {
+    const d = load('rc_tran.raw');
+    const s = initialState(d);
+    s.style.title = 'RC charge, τ = 1 ms';
+    s.style.labels.x = { text: 'Time', unit: 'sec' };
+    s.style.labels['0'] = { text: 'Capacitor voltage', unit: '' };
+    const f = buildFigure(d, s, words);
+    expect(f.title).toBe('RC charge, τ = 1 ms');
+    expect([f.xTitle, f.autoXTitle, f.xUnit, f.xUnitLabel]).toEqual(['Time', 'time', 's', 'sec']);
+    expect([f.panels[0].yTitle, f.panels[0].autoTitle, f.panels[0].unitLabel]).toEqual(['Capacitor voltage', 'V(out)', undefined]);
+    s.style.labels['0'] = { text: '  ', unit: '' };
+    expect(buildFigure(d, s, words).panels[0].yTitle).toBe('V(out)');
+  });
+
+  it('a label stays with its plot when an earlier plot is removed', () => {
+    const d = load('rc_tran.raw');
+    const s = initialState(d);
+    addPanel(s);
+    addPanel(s);
+    s.style.labels = { x: { text: 'T', unit: '' }, '0': { text: 'first', unit: '' }, '2': { text: 'third', unit: '' } };
+    s.active = 0;
+    removePanel(s);
+    expect(s.style.labels).toEqual({ x: { text: 'T', unit: '' }, '1': { text: 'third', unit: '' } });
+  });
+
+  it('a colour is attached to the signal, or with .step to the run (in every plot)', () => {
+    const d = load('rc_tran.raw');
+    const s = initialState(d);
+    const vout = d.variables.findIndex((v) => v.name === 'V(out)');
+    s.style.colors[`sig:${vout}`] = '#ff0000';
+    const f = buildFigure(d, s, words);
+    expect(f.panels[0].series[0].color).toBe('#ff0000');
+    expect(styleLines(d, f)).toEqual([{ key: `sig:${vout}`, label: 'V(out)', color: '#ff0000' }]);
+
+    const r = loadFiles({ raw: buf('rc_step.raw'), log: buf('rc_step.log') });
+    if (!r.ok) throw new Error(r.code);
+    const st = initialState(r.data);
+    st.style.colors['run:1'] = '#123456';
+    const fs = buildFigure(r.data, st, words);
+    expect(fs.panels[0].series.map((x) => x.color)).toEqual(['#0072B2', '#123456', '#009E73']);
+    expect(styleLines(r.data, fs).map((l) => [l.key, l.label])).toEqual([
+      ['run:0', 'r=1000'],
+      ['run:1', 'r=2000'],
+      ['run:2', 'r=5000'],
+    ]);
+  });
+
+  it('line width and font size are kept within limits', () => {
+    expect(clampStyle(10, LINE_WIDTH)).toBe(4);
+    expect(clampStyle(0, LINE_WIDTH)).toBe(0.5);
+    expect(clampStyle(Number.NaN, LINE_WIDTH)).toBe(1.5);
   });
 });

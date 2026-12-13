@@ -10,8 +10,7 @@ import {
   logTickLabel,
   logTicks,
   niceStep,
-  parseSI,
-} from '../src/plot/ticks';
+  parseSI, formatValue } from '../src/plot/ticks';
 
 const EN = { decimal: '.' };
 const RO = { decimal: ',' };
@@ -122,5 +121,17 @@ describe('reading typed numbers', () => {
     expect(parseSI('')).toBeNaN();
     expect(parseSI('abc')).toBeNaN();
     expect(parseSI('1 2')).toBeNaN();
+  });
+});
+
+describe('formatValue (tables)', () => {
+  const en = { decimal: '.' };
+  it('dB and degrees: two decimals, no −0.00', () => {
+    expect(formatValue(-0.0001714, 'dB', en)).toBe('0.00 dB');
+    expect(formatValue(-3.0103, 'dB', en)).toBe('−3.01 dB');
+    expect(formatValue(3.486, '°', { decimal: ',' })).toBe('3,49°');
+  });
+  it('other units: SI prefixes as before', () => {
+    expect(formatValue(0.0031606, 'V', en)).toBe('3.161 mV');
   });
 });

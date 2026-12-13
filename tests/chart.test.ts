@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestCorner, legendItems, runColors, viridis, figureXRange, padRange, panelYRange, pixelMapper, xAtPixel, yDataRange, type Panel, type Series } from '../src/plot/chart';
+import { relabelUnit, bestCorner, legendItems, runColors, viridis, figureXRange, padRange, panelYRange, pixelMapper, xAtPixel, yDataRange, type Panel, type Series } from '../src/plot/chart';
 
 const series = (x: number[], y: number[], start = 0, end = x.length): Series => ({ label: 's', color: '#000', x, y, start, end });
 
@@ -84,5 +84,14 @@ describe('legend', () => {
     expect(bestCorner(pts, 400, 200, 100, 40)).toEqual({ x: 6, y: 6 });
     // Nothing drawn: the first corner (top right).
     expect(bestCorner([], 400, 200, 100, 40)).toEqual({ x: 294, y: 6 });
+  });
+});
+
+describe('unit labels', () => {
+  it('replace the symbol, keep the prefix', () => {
+    expect(relabelUnit('ms', 's', 'sec')).toBe('msec');
+    expect(relabelUnit('kHz', 'Hz', undefined)).toBe('kHz');
+    expect(relabelUnit('dB', 'dB', 'dBV')).toBe('dBV');
+    expect(relabelUnit('', '', 'a.u.')).toBe('a.u.');
   });
 });

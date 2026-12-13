@@ -5,11 +5,11 @@ files) into clean plots for reports. Free, open source (MIT), and entirely in
 your browser: files never leave your computer. Planned address:
 **plot.tefitzco.com**.
 
-> **Status: in development, stage 7 of several.** Open a .raw file (and its
+> **Status: in development, stage 8 of several.** Open a .raw file (and its
 > .log for .step values), pick signals from a searchable list, and plot
 > them in stacked plots, as a Bode plot or as X-Y, zoom, set the axes and
-> read values with two cursors and measurements. Styling and exports are
-> not there yet.
+> read values with two cursors and measurements, and style the figure for
+> a report. Exports are not there yet.
 > See [NOTES.md](NOTES.md) for the plan.
 
 ## Usage
@@ -40,6 +40,9 @@ your browser: files never leave your computer. Planned address:
    **Runs (.step)**. The legend finds the emptiest corner of the plot, or
    goes under it when long; **Axes and grid → Legend** can force either,
    or hide it.
+9. **Report style**: a title, your own axis titles and unit symbols (the SI
+   prefix stays), font size, line width and line colours. The figure is
+   always on white, also with the dark page theme.
 
 Large files are fine: the file is parsed in a background worker and lines
 are drawn from at most four points per pixel column, peaks kept.

@@ -88,6 +88,8 @@ export interface Panel {
   yLog: boolean;
   /** Legend entries; by default one per series when there is more than one. */
   legend?: LegendItem[];
+  /** The unit symbol to print in the axis title instead of yUnit (the SI prefix stays). */
+  unitLabel?: string;
 }
 
 /** The legend entries of a panel (none for a single line). */
@@ -147,6 +149,10 @@ export interface FigureOptions {
   /** Interpolate the sweep variable in log10 (frequency on a Bode plot). */
   paramLog?: boolean;
   legend?: LegendPlace;
+  /** Figure title, centred above the plots; empty for none. */
+  title?: string;
+  /** The unit symbol to print in the x axis title instead of xUnit. */
+  xUnitLabel?: string;
 }
 
 /** Where things were drawn: lets the page turn a mouse position into data. */
@@ -263,6 +269,16 @@ export function panelYRange(p: Panel, x0: number, x1: number, xLog: boolean, ord
 
 const axisTitle = (title: string, unit: string) => (unit ? `${title} (${unit})` : title);
 
+/**
+ * The unit part of an axis title with the symbol replaced by the user's,
+ * keeping the SI prefix chosen for the axis: "ms" with s → sec gives "msec".
+ */
+export function relabelUnit(unitText: string, unit: string, label: string | undefined): string {
+  if (!label) return unitText;
+  if (unit && unitText.endsWith(unit)) return unitText.slice(0, unitText.length - unit.length) + label;
+  return unitText ? `${unitText} ${label}` : label;
+}
+
 /** Height of each panel for a figure `width` wide with `n` panels. */
 export function panelHeight(width: number, n: number): number {
   if (n <= 1) return Math.round(Math.min(520, Math.max(280, width * 0.5)));
@@ -297,7 +313,8 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
   const n = Math.max(1, panels.length);
   const ph = panelHeight(o.width, n);
   const gap = Math.round(fs * 0.9);
-  const top = 12;
+  const title = (o.title ?? '').trim();
+  const top = 12 + (title ? Math.round(fs * 2) : 0);
   const rowH = fs * 1.4;
   const swatchW = 30;
   const charW = fs * 0.6;
@@ -334,6 +351,7 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
   });
   el('title', {}, svg).textContent = o.description;
   el('rect', { x: 0, y: 0, width: o.width, height, fill: '#ffffff' }, svg);
+  if (title) text(svg, title, { x: o.width / 2, y: 12 + fs * 1.1, 'text-anchor': 'middle', 'font-size': Math.round(fs * 1.25), 'font-weight': 'bold', fill: '#111111' });
 
   const [xa, xb] = figureXRange(
     panels.flatMap((p) => p.series),
@@ -399,7 +417,7 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
     });
     el('rect', { x: left, y: py0, width: pw, height: ph, fill: 'none', stroke: '#444444', 'stroke-width': 1 }, svg);
     const cy = py0 + ph / 2;
-    text(labels, axisTitle(p.yTitle, t.unitText), {
+    text(labels, axisTitle(p.yTitle, relabelUnit(t.unitText, p.yUnit, p.unitLabel)), {
       x: fs,
       y: cy,
       'text-anchor': 'middle',
@@ -487,7 +505,7 @@ export function renderFigure(panels: Panel[], o: FigureOptions): { svg: SVGSVGEl
 
   if (panels.length > 0) {
     const titleY = top + n * ph + (n - 1) * gap + Math.round(fs * 3.6) - fs * 0.6;
-    text(labels, axisTitle(o.xTitle, xt.unitText), { x: left + pw / 2, y: titleY, 'text-anchor': 'middle' });
+    text(labels, axisTitle(o.xTitle, relabelUnit(xt.unitText, o.xUnit, o.xUnitLabel)), { x: left + pw / 2, y: titleY, 'text-anchor': 'middle' });
     // Legend under the figure, filled row by row, centred.
     const g = el('g', {}, svg);
     const used = Math.min(cols, below.length) * itemW;

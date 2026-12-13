@@ -141,6 +141,31 @@
               >
             </p>
           </details>
+          <details id="style-panel" class="axes">
+            <summary data-i18n="styleTitle">Report style</summary>
+            <p class="style-row">
+              <label class="wide"><span data-i18n="figTitle">Title</span> <input id="fig-title" type="text" autocomplete="off" /></label>
+            </p>
+            <p class="style-row">
+              <label><span data-i18n="fontSize">Font size</span> <input id="font-size" type="text" inputmode="numeric" autocomplete="off" /></label>
+              <label><span data-i18n="lineWidth">Line width</span> <input id="line-width" type="text" inputmode="decimal" autocomplete="off" /></label>
+            </p>
+            <table class="axes-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="axAxis">Axis</th>
+                  <th scope="col" data-i18n="axLabel">Title</th>
+                  <th scope="col" data-i18n="axUnit">Unit</th>
+                </tr>
+              </thead>
+              <tbody id="label-rows"></tbody>
+            </table>
+            <p class="hint" data-i18n="labelHint">Leave a field empty to use the name and unit from the file. The SI prefix is kept: a unit "sec" on a millisecond axis shows "msec".</p>
+            <h4 data-i18n="lineColors">Line colours</h4>
+            <ul id="color-list" class="color-list"></ul>
+            <p><button type="button" id="reset-colors" data-i18n="resetColors">Default colours</button></p>
+            <p class="hint" data-i18n="styleHint">The figure always has a white background, whatever the page theme, so it can go straight into a report. The default colours can be told apart by colour-blind readers.</p>
+          </details>
           <table id="op-table" class="op-table" hidden>
             <caption data-i18n="opTitle">Operating point</caption>
             <thead><tr><th scope="col" data-i18n="opQuantity">Quantity</th><th scope="col" data-i18n="opValue">Value</th></tr></thead>

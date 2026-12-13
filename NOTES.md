@@ -41,8 +41,11 @@ purpose: no fits of measurements (lab tool), no calculations with units
   signals of one plot differ by dash; more than 7 runs use viridis in step
   order; runs can be hidden (All / First only); the legend goes in the
   emptiest corner of the plot or under the figure, or is hidden.
-- **Stage 8** (next, waiting for the owner's go-ahead): report styling.
-- Later stages, in the order of the specification: report styling, exports
+- **Stage 8** (done): report style: figure title, axis titles and unit
+  symbols, font size, line width, line colours (with a reset); dB and
+  degrees shown with two decimals in the tables.
+- **Stage 9** (next, waiting for the owner's go-ahead): exports.
+- Later stages, in the order of the specification: exports
   (SVG, PNG 2x/4x, PDF-friendly SVG, clipboard, CSV of the visible data),
   the LTspice waveform-viewer text export, final quality pass.
 
@@ -179,6 +182,20 @@ npm run preview
   "hidden".
 - **Hidden runs** are left out of the plot, the cursor table and the
   measurements; the last one shown cannot be hidden (its box is disabled).
+- **Style lives in the view of one file** (title, labels, colours), except
+  line width and font size, which carry over to the next file opened (a
+  habit, not a property of the data). Nothing is saved between visits.
+- **A unit typed by the user replaces the symbol only**: the SI prefix
+  chosen for the axis stays ("sec" on a millisecond axis gives "msec"),
+  so the numbers stay right. Tables keep the file's units.
+- **Colours** attach to the run (with .step, the same in every plot) or to
+  the signal. The defaults stay colour-blind safe; a user's choice is
+  theirs.
+- **Sizes are text fields**, not number fields: a number field drops
+  "2,5" (decimal comma) silently, found when testing in Romanian. Values
+  are clamped (font 9–20, line 0.5–4); unreadable text keeps the old one.
+- **dB and degrees in tables** have two decimals: "−0.0001714 dB" was
+  correct but useless in a report.
 - **The axes table updates in place** instead of being rebuilt, so Tab
   moves on normally while typing (found by testing with the keyboard:
   a rebuild lost the focus).
@@ -205,6 +222,10 @@ npm run preview
   in AC or DC analyses, stepped FastAccess files, `.raw` files over a few
   hundred kB (the largest sample is 0.9 MB), files from LTspice versions
   other than 26.1.1, LTspice for macOS.
+- Stage 8 checked in the preview: titles typed with the keyboard (focus
+  kept while the figure redraws), "sec" → "msec", line width "2,5", "abc"
+  and out-of-range values, a colour picked, a new file clearing the title
+  but keeping the sizes, dark page theme with the white figure.
 - Stage 7 checked in the preview: rc_step10 (10 runs, viridis, legend
   under the plot), rc_step with V(in) and V(out) (legend of 5 entries in
   the empty bottom-right corner), hiding runs by mouse and keyboard, the
@@ -237,5 +258,5 @@ npm run preview
 
 ## What is next
 
-- Stage 8: report styling: editable title, axis labels and units, line
-  width, colours, font size, light/dark interface (the figure stays white).
+- Stage 9: exports: SVG, PNG 2x/4x, PDF-friendly SVG, copy to clipboard,
+  CSV of the visible data.

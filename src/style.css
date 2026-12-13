@@ -238,3 +238,25 @@ body.dragging .open { border-color: var(--accent); background: color-mix(in srgb
 .runs .swatch { margin-right: 0; }
 .runs input:disabled + .swatch { opacity: 0.8; }
 .axes-grid select { font: inherit; margin-left: 0.3rem; }
+.style-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.5rem 0; font-size: 0.9rem; }
+.style-row label { display: flex; gap: 0.4rem; align-items: center; }
+.style-row label.wide { flex: 1 1 20rem; }
+.style-row label.wide input { flex: 1; }
+.style-row input, #label-rows input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.2rem 0.4rem;
+}
+.style-row #font-size, .style-row #line-width { width: 4.5rem; }
+#label-rows input { width: 12rem; }
+#label-rows input.unit-input { width: 5rem; }
+#label-rows input::placeholder { color: var(--muted); }
+#style-panel h4 { font-size: 0.95rem; margin: 0.8rem 0 0.3rem; }
+.color-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; }
+.color-list label { display: flex; gap: 0.4rem; align-items: center; font-family: var(--mono); font-size: 0.88rem; cursor: pointer; }
+.color-list input[type='color'] { width: 2rem; height: 1.6rem; padding: 0; border: 1px solid var(--rule); border-radius: 4px; background: none; cursor: pointer; }
+#reset-colors { font: inherit; font-size: 0.85rem; cursor: pointer; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; padding: 0.15rem 0.6rem; }
+#reset-colors:disabled { opacity: 0.5; cursor: default; }

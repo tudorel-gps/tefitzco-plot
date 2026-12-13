@@ -51,6 +51,7 @@ export interface ViewState {
   /** .step runs not drawn (indexes into RawData.runs); at least one stays shown. */
   hiddenRuns: number[];
   legend: LegendPlace;
+  style: ReportStyle;
   /**
    * Cursors A and B, as values of the sweep variable (time, frequency, DC
    * source), also in X-Y mode, where they mark a point of each curve.
@@ -95,6 +96,7 @@ export function initialState(d: RawData): ViewState {
     minorGrid: true,
     hiddenRuns: [],
     legend: 'auto',
+    style: defaultStyle(),
     cursors: [null, null],
     panels: [sel],
     active: 0,
@@ -142,15 +144,21 @@ export function removePanel(s: ViewState): void {
   }
   s.panels.splice(gone, 1);
   s.active = Math.min(s.active, s.panels.length - 1);
-  // Keep each y-axis setting with its plot: "3:mag" becomes "2:mag" when plot 1 goes.
-  const next: Record<string, AxisSetting> = {};
-  for (const [key, v] of Object.entries(s.yAxes)) {
+  // Keep each y-axis setting (and label) with its plot: "3:mag" becomes "2:mag" when plot 1 goes.
+  s.yAxes = rekey(s.yAxes, gone);
+  const { x, ...ys } = s.style.labels;
+  s.style.labels = { ...rekey(ys, gone), ...(x ? { x } : {}) };
+}
+
+function rekey<T>(m: Record<string, T>, gone: number): Record<string, T> {
+  const next: Record<string, T> = {};
+  for (const [key, v] of Object.entries(m)) {
     const [n, part] = key.split(':');
     const k = Number(n);
     if (k === gone) continue;
     next[[k > gone ? k - 1 : k, part].filter((x) => x !== undefined).join(':')] = v;
   }
-  s.yAxes = next;
+  return next;
 }
 
 /** Tick or untick a signal in the active plot, keeping the order of the file. */
@@ -192,6 +200,10 @@ export interface PanelModel {
   part?: 'mag' | 'phase';
   /** Legend entries when they are not simply one per line (see chart.legendItems). */
   legend?: LegendItem[];
+  /** The y title made from the signal names (yTitle is the user's when given). */
+  autoTitle: string;
+  /** The user's unit symbol for the axis title. */
+  unitLabel?: string;
   series: Series[];
   yTitle: string;
   yUnit: string;
@@ -213,7 +225,13 @@ export interface FigureModel {
   /** x values are not ordered (X-Y): draw with pixel dedupe, not min/max. */
   xy: boolean;
   xTitle: string;
+  /** The x title from the file, shown as a hint when the user replaces it. */
+  autoXTitle: string;
   xUnit: string;
+  xUnitLabel?: string;
+  title: string;
+  lineWidth: number;
+  fontSize: number;
 }
 
 export interface FigureWords {
@@ -254,7 +272,7 @@ export function buildFigure(d: RawData, s: ViewState, words: FigureWords): Figur
       const name = d.variables[v].name;
       d.runs.forEach((r, k) => {
         if (stepped && hidden.has(k)) return;
-        const color = stepped ? colors[k] : PALETTE[si % PALETTE.length];
+        const color = s.style.colors[lineKey(stepped, v, k)] ?? (stepped ? colors[k] : PALETTE[si % PALETTE.length]);
         const dash = stepped ? (signals.length > 1 ? DASHES[si % DASHES.length] : null) : DASHES[Math.floor(si / PALETTE.length) % DASHES.length];
         out.push({ label: stepped ? `${name} ${runLabel(k)}` : name, color, dash, x, y, start: r.start, end: r.end, param: d.re[0] });
       });
@@ -266,14 +284,26 @@ export function buildFigure(d: RawData, s: ViewState, words: FigureWords): Figur
     if (!stepped || signals.length < 2) return undefined;
     return [
       ...signals.map((v, si) => ({ label: d.variables[v].name, color: '#333333', dash: DASHES[si % DASHES.length] })),
-      ...d.runs.flatMap((_, k) => (hidden.has(k) ? [] : [{ label: runLabel(k), color: colors[k] }])),
+      ...d.runs.flatMap((_, k) => (hidden.has(k) ? [] : [{ label: runLabel(k), color: s.style.colors[lineKey(true, 0, k)] ?? colors[k] }])),
     ];
   };
 
   const panels: PanelModel[] = [];
   const panel = (key: string, series: Series[], yTitle: string, yUnit: string, part?: 'mag' | 'phase', legend?: LegendItem[]): PanelModel => {
     const a = s.yAxes[key] ?? { range: null, log: false };
-    return { key, part, series, yTitle, yUnit, yRange: a.range, yLog: a.log && logAllowed(yUnit) && hasPositive(series, 'y'), legend };
+    const lab = s.style.labels[key];
+    return {
+      key,
+      part,
+      series,
+      yTitle: lab?.text.trim() || yTitle,
+      autoTitle: yTitle,
+      yUnit,
+      unitLabel: lab?.unit.trim() || undefined,
+      yRange: a.range,
+      yLog: a.log && logAllowed(yUnit) && hasPositive(series, 'y'),
+      legend,
+    };
   };
   s.panels.forEach((signals, k) => {
     if (signals.length === 0) return;
@@ -298,8 +328,13 @@ export function buildFigure(d: RawData, s: ViewState, words: FigureWords): Figur
     minorGrid: s.minorGrid,
     legend: s.legend,
     xy: s.mode === 'xy',
-    xTitle: d.variables[xVar].name,
+    xTitle: s.style.labels.x?.text.trim() || d.variables[xVar].name,
+    autoXTitle: d.variables[xVar].name,
     xUnit: d.variables[xVar].unit,
+    xUnitLabel: s.style.labels.x?.unit.trim() || undefined,
+    title: s.style.title,
+    lineWidth: s.style.lineWidth,
+    fontSize: s.style.fontSize,
   };
 }
 
@@ -444,4 +479,73 @@ export function toggleRun(s: ViewState, k: number, show: boolean, runs: number):
   }
   s.hiddenRuns = [...hidden].sort((a, b) => a - b);
   return true;
+}
+
+/** A user's axis title and unit symbol; empty strings mean automatic. */
+export interface AxisLabel {
+  text: string;
+  unit: string;
+}
+
+/** How the figure looks in a report. */
+export interface ReportStyle {
+  title: string;
+  /** By axis: "x", or a plot key ("0", "0:mag", …). */
+  labels: Record<string, AxisLabel>;
+  /** Line colours chosen by the user, by lineKey. */
+  colors: Record<string, string>;
+  lineWidth: number;
+  fontSize: number;
+}
+
+export const LINE_WIDTH = { min: 0.5, max: 4, step: 0.5, initial: 1.5 };
+export const FONT_SIZE = { min: 9, max: 20, step: 1, initial: 13 };
+
+export function defaultStyle(): ReportStyle {
+  return { title: '', labels: {}, colors: {}, lineWidth: LINE_WIDTH.initial, fontSize: FONT_SIZE.initial };
+}
+
+/** Clamp a number typed or chosen by the user into [min, max]; NaN gives the initial value. */
+export function clampStyle(v: number, lim: { min: number; max: number; initial: number }): number {
+  return Number.isFinite(v) ? Math.min(lim.max, Math.max(lim.min, v)) : lim.initial;
+}
+
+/**
+ * What a user colour is attached to: with .step the run (it has that colour
+ * in every plot), otherwise the signal.
+ */
+export function lineKey(stepped: boolean, v: number, run: number): string {
+  return stepped ? `run:${run}` : `sig:${v}`;
+}
+
+export interface StyleLine {
+  key: string;
+  label: string;
+  color: string;
+}
+
+/**
+ * The lines whose colour the user can change: the runs (with .step) or the
+ * plotted signals, each once, with the colour it has now.
+ */
+export function styleLines(d: RawData, f: FigureModel): StyleLine[] {
+  const out = new Map<string, StyleLine>();
+  const stepped = d.runs.length > 1;
+  const byLabel = new Map(d.variables.map((v, i) => [v.name, i]));
+  for (const p of f.panels) {
+    for (const sr of p.series) {
+      let key: string;
+      let label: string;
+      if (stepped) {
+        const k = d.runs.findIndex((r) => r.start === sr.start);
+        key = lineKey(true, 0, k);
+        label = sr.label.slice(sr.label.indexOf(' ') + 1);
+      } else {
+        key = lineKey(false, byLabel.get(sr.label) ?? -1, 0);
+        label = sr.label;
+      }
+      if (!out.has(key)) out.set(key, { key, label, color: sr.color });
+    }
+  }
+  return [...out.values()];
 }
