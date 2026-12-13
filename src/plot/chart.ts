@@ -77,6 +77,8 @@ export interface Series {
   end: number;
   /** The sweep variable (time, frequency, DC source) of each point: cursors are placed on it. */
   param?: ArrayLike<number>;
+  /** Index of the plotted variable in the file (for exports). */
+  signal?: number;
 }
 
 export interface Panel {
@@ -185,9 +187,14 @@ function el<K extends keyof SVGElementTagNameMap>(
   parent?: Element,
 ): SVGElementTagNameMap[K] {
   const e = document.createElementNS(SVG_NS, name);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, attrText(v));
   parent?.appendChild(e);
   return e;
+}
+
+/** Numbers in attributes with at most 2 decimals: 1/100 px is far below what any output shows. */
+export function attrText(v: string | number): string {
+  return typeof v === 'number' ? String(Math.round(v * 100) / 100) : v;
 }
 
 function text(parent: Element, content: string, attrs: Record<string, string | number>): SVGTextElement {

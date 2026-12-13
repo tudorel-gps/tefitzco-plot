@@ -80,6 +80,20 @@
             <div id="zoom-box" class="zoom-box" hidden></div>
           </div>
           <p class="hint" id="zoom-hint" data-i18n="zoomHint">Drag sideways across a plot to zoom in. Click to place cursors A and B; drag a cursor line to move it.</p>
+          <section id="export-panel" class="cursors" aria-labelledby="export-title" hidden>
+            <h3 id="export-title" data-i18n="exportTitle">Export</h3>
+            <div class="cursor-tools">
+              <button type="button" id="exp-svg" data-i18n="expSvg">SVG</button>
+              <button type="button" id="exp-png2" data-i18n="expPng2">PNG 2×</button>
+              <button type="button" id="exp-png4" data-i18n="expPng4">PNG 4×</button>
+              <button type="button" id="exp-pdf" data-i18n="expPdf">SVG for PDF</button>
+              <label><span data-i18n="expWidth">width (mm)</span> <input id="exp-width" type="text" inputmode="decimal" autocomplete="off" value="160" /></label>
+              <button type="button" id="exp-copy" data-i18n="expCopy">Copy image</button>
+              <button type="button" id="exp-csv" data-i18n="expCsv">CSV of the data in view</button>
+            </div>
+            <p id="export-status" class="hint" role="status" aria-live="polite"></p>
+            <p class="hint" data-i18n="exportNote">Exports are the figure as you see it, cursors included. "SVG for PDF" has a size in millimetres and avoids features some converters get wrong (Inkscape, LaTeX, Word). The CSV has every simulated point in view (not the thinned drawing), with a decimal point and units in the header, ready for the other Tefitzco tools.</p>
+          </section>
           <section id="cursor-panel" class="cursors" aria-labelledby="cursors-title" hidden>
             <h3 id="cursors-title" data-i18n="cursors">Cursors</h3>
             <div class="cursor-tools">

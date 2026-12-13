@@ -5,11 +5,11 @@ files) into clean plots for reports. Free, open source (MIT), and entirely in
 your browser: files never leave your computer. Planned address:
 **plot.tefitzco.com**.
 
-> **Status: in development, stage 8 of several.** Open a .raw file (and its
+> **Status: in development, stage 9 of several.** Open a .raw file (and its
 > .log for .step values), pick signals from a searchable list, and plot
 > them in stacked plots, as a Bode plot or as X-Y, zoom, set the axes and
-> read values with two cursors and measurements, and style the figure for
-> a report. Exports are not there yet.
+> read values with two cursors and measurements, style the figure for a
+> report and export it (SVG, PNG, SVG for PDF, clipboard, CSV).
 > See [NOTES.md](NOTES.md) for the plan.
 
 ## Usage
@@ -43,6 +43,11 @@ your browser: files never leave your computer. Planned address:
 9. **Report style**: a title, your own axis titles and unit symbols (the SI
    prefix stays), font size, line width and line colours. The figure is
    always on white, also with the dark page theme.
+10. **Export**: SVG, PNG at 2× or 4×, **SVG for PDF** (a size in mm, made
+    for Inkscape, LaTeX and Word), **Copy image**, and **CSV of the data in
+    view**: every simulated point in view, comma-separated with a decimal
+    point and units in the header (`time [s]`), which Tefitzco Calc reads
+    (up to 1000 rows).
 
 Large files are fine: the file is parsed in a background worker and lines
 are drawn from at most four points per pixel column, peaks kept.

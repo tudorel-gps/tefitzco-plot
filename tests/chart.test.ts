@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { relabelUnit, bestCorner, legendItems, runColors, viridis, figureXRange, padRange, panelYRange, pixelMapper, xAtPixel, yDataRange, type Panel, type Series } from '../src/plot/chart';
+import { attrText, relabelUnit, bestCorner, legendItems, runColors, viridis, figureXRange, padRange, panelYRange, pixelMapper, xAtPixel, yDataRange, type Panel, type Series } from '../src/plot/chart';
 
 const series = (x: number[], y: number[], start = 0, end = x.length): Series => ({ label: 's', color: '#000', x, y, start, end });
 
@@ -93,5 +93,14 @@ describe('unit labels', () => {
     expect(relabelUnit('kHz', 'Hz', undefined)).toBe('kHz');
     expect(relabelUnit('dB', 'dB', 'dBV')).toBe('dBV');
     expect(relabelUnit('', '', 'a.u.')).toBe('a.u.');
+  });
+});
+
+describe('SVG attribute numbers', () => {
+  it('two decimals at most; strings untouched', () => {
+    expect(attrText(305.27272727272725)).toBe('305.27');
+    expect(attrText(128.89999999999998)).toBe('128.9');
+    expect(attrText(44)).toBe('44');
+    expect(attrText('5 3')).toBe('5 3');
   });
 });

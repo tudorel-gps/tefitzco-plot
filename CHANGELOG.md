@@ -24,6 +24,10 @@ uses [Semantic Versioning](https://semver.org/).
   axes; Bode plots (magnitude and unwrapped phase, phase ticks in steps of
   15/30/45/90°); X-Y plots with any signal as x, drawn fast even when the
   curve retraces itself a thousand times.
+- Stage 9: exports: SVG, PNG 2×/4×, SVG for PDF (size in mm, no
+  transparency, no dominant-baseline), copy image, CSV of the data in view
+  (headers `name [unit]` as Tefitzco Calc reads them). SVG numbers rounded
+  to 2 decimals.
 - Stage 8: report style panel: figure title, axis titles and units, font
   size, line width, line colours. dB and degree values in tables have two
   decimals.

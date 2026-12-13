@@ -44,10 +44,11 @@ purpose: no fits of measurements (lab tool), no calculations with units
 - **Stage 8** (done): report style: figure title, axis titles and unit
   symbols, font size, line width, line colours (with a reset); dB and
   degrees shown with two decimals in the tables.
-- **Stage 9** (next, waiting for the owner's go-ahead): exports.
-- Later stages, in the order of the specification: exports
-  (SVG, PNG 2x/4x, PDF-friendly SVG, clipboard, CSV of the visible data),
-  the LTspice waveform-viewer text export, final quality pass.
+- **Stage 9** (done): exports: SVG, PNG 2×/4×, SVG for PDF (size in mm),
+  copy the image (PNG 2×), CSV of the data in view.
+- **Next** (waiting for the owner's go-ahead): opening the text/CSV files
+  that LTspice's waveform viewer exports, then the final quality pass
+  (CSP review, README deploy steps, notices, AGENTS).
 
 ### What exists
 
@@ -196,6 +197,28 @@ npm run preview
   are clamped (font 9–20, line 0.5–4); unreadable text keeps the old one.
 - **dB and degrees in tables** have two decimals: "−0.0001714 dB" was
   correct but useless in a report.
+- **Exports are the figure as seen** (current width, cursors included).
+  PNG is drawn from the SVG on a white canvas, 2× or 4×. SVG numbers have
+  at most 2 decimals (path points 1).
+- **"SVG for PDF"**: physical size in mm (default 160, a usual text width),
+  `dy` instead of `dominant-baseline`, no transparency, generic fonts, no
+  role attribute. Checked by printing it to PDF with headless Edge: vector
+  output, no images, real selectable text, Arial embedded, Romanian
+  letters right. Not tried in Inkscape, LaTeX or Word (none installed).
+- **CSV for the other tools**: comma, decimal point, one header row, each
+  header `name [unit]`, always with brackets (`[]` without a unit),
+  because Tefitzco Calc reads a header ending in "(out)" as a unit. dB is
+  not a math.js unit, so magnitude is `V(out) dB []`; phase is `[deg]`.
+  With .step the first column(s) are the step parameter(s) (`r []`) or
+  the run number. Every simulated point in view, not the drawing. Calc
+  reads at most 1000 rows (it says so); the page warns above that.
+  Checked by reading 4 exported files (transient, AC, .step, X-Y) with
+  Calc's own `parseCsv`, run from outside both repositories. The lab
+  tool's reader was not checked (its repository is outside what this
+  work may read).
+- **Clipboard**: `ClipboardItem` with a PNG promise (Safari wants the write
+  to start in the click). "Refused" and "not supported" have different
+  messages.
 - **The axes table updates in place** instead of being rebuilt, so Tab
   moves on normally while typing (found by testing with the keyboard:
   a rebuild lost the focus).
@@ -222,6 +245,12 @@ npm run preview
   in AC or DC analyses, stepped FastAccess files, `.raw` files over a few
   hundred kB (the largest sample is 0.9 MB), files from LTspice versions
   other than 26.1.1, LTspice for macOS.
+- Stage 9 checked: the five downloads caught in the page (no file saved
+  to the computer); PNGs decoded again (1410×876 and 2820×1752 for a
+  705×438 figure, white, the three run colours, text and diacritics
+  visible); SVG for PDF printed to PDF with headless Edge; CSV read by
+  Calc. Copying to the clipboard could not be tried: the desktop app's
+  browser denies clipboard-write (the page showed the right message).
 - Stage 8 checked in the preview: titles typed with the keyboard (focus
   kept while the figure redraws), "sec" → "msec", line width "2,5", "abc"
   and out-of-range values, a colour picked, a new file clearing the title
@@ -258,5 +287,5 @@ npm run preview
 
 ## What is next
 
-- Stage 9: exports: SVG, PNG 2x/4x, PDF-friendly SVG, copy to clipboard,
-  CSV of the visible data.
+- Open the waveform-viewer text/CSV export of LTspice (File → Export data
+  as text), then the final quality pass.

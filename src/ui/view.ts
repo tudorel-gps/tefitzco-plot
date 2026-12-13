@@ -274,7 +274,7 @@ export function buildFigure(d: RawData, s: ViewState, words: FigureWords): Figur
         if (stepped && hidden.has(k)) return;
         const color = s.style.colors[lineKey(stepped, v, k)] ?? (stepped ? colors[k] : PALETTE[si % PALETTE.length]);
         const dash = stepped ? (signals.length > 1 ? DASHES[si % DASHES.length] : null) : DASHES[Math.floor(si / PALETTE.length) % DASHES.length];
-        out.push({ label: stepped ? `${name} ${runLabel(k)}` : name, color, dash, x, y, start: r.start, end: r.end, param: d.re[0] });
+        out.push({ label: stepped ? `${name} ${runLabel(k)}` : name, color, dash, x, y, start: r.start, end: r.end, param: d.re[0], signal: v });
       });
     });
     return out;

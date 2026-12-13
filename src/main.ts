@@ -1,6 +1,7 @@
 import './style.css';
 import { WORDS, applyWords, fill, initialLang, type Lang, type Words } from './i18n';
 import { nearestPoint } from './analysis/interp';
+import { exportName, pdfSvgFile, svgFile, visibleCsv } from './export/files';
 import { pixelMapper, renderFigure, runColors, xAtPixel, type FigureLayout, type LegendPlace } from './plot/chart';
 import { formatSI, formatValue, numText, parseSI } from './plot/ticks';
 import { applyTheme, loadPrefs, savePrefs, type ThemePref } from './prefs';
@@ -61,6 +62,9 @@ const resetZoomBtn = $<HTMLButtonElement>('reset-zoom');
 const zoomBox = $('zoom-box');
 const zoomHint = $('zoom-hint');
 const cursorPanel = $('cursor-panel');
+const exportPanel = $('export-panel');
+const exportStatus = $('export-status');
+const expWidthEl = $<HTMLInputElement>('exp-width');
 const measurePanel = $('measure-panel');
 const measureWindow = $('measure-window');
 const measureHead = $<HTMLTableSectionElement>('measure-head');
@@ -379,6 +383,7 @@ function renderPlot(): void {
   renderBode(f);
   renderMeasure(f, layout);
   renderStyle(f);
+  exportPanel.hidden = f.panels.length === 0;
   resetZoomBtn.disabled = !view.xAxis.range && !Object.values(view.yAxes).some((a) => a.range);
   zoomHint.hidden = !lastLayout;
   axesPanel.hidden = !lastLayout;
@@ -592,6 +597,115 @@ function makeLabelRow(key: string): LabelRow {
   tr.append(th, cell(text), cell(unit));
   return { tr, th, text, unit };
 }
+
+// ---- Exports ----------------------------------------------------------------
+
+function currentSvgMarkup(): string | undefined {
+  const svg = plotEl.querySelector('svg');
+  return svg ? new XMLSerializer().serializeToString(svg) : undefined;
+}
+
+function download(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+function exportSaid(text: string): void {
+  exportStatus.textContent = text;
+}
+
+/** The figure drawn at `scale` × its size on a white canvas, as PNG. */
+async function pngBlob(scale: number): Promise<Blob> {
+  const markup = currentSvgMarkup();
+  const svg = plotEl.querySelector('svg');
+  if (!markup || !svg) throw new Error('no figure');
+  const pxW = Number(svg.getAttribute('width'));
+  const pxH = Number(svg.getAttribute('height'));
+  const url = URL.createObjectURL(new Blob([svgFile(markup)], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    img.decoding = 'sync';
+    await new Promise<void>((ok, fail) => {
+      img.addEventListener('load', () => ok(), { once: true });
+      img.addEventListener('error', () => fail(new Error('image')), { once: true });
+      img.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(pxW * scale);
+    canvas.height = Math.round(pxH * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('png'))), 'image/png'));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+const rawName = () => doc?.name ?? 'plot.raw';
+
+$('exp-svg').addEventListener('click', () => {
+  const m = currentSvgMarkup();
+  if (!m) return;
+  const name = exportName(rawName(), '.svg');
+  download(new Blob([svgFile(m)], { type: 'image/svg+xml' }), name);
+  exportSaid(fill(w().expSaved, { name }));
+});
+for (const scale of [2, 4]) {
+  $(`exp-png${scale}`).addEventListener('click', async () => {
+    try {
+      const name = exportName(rawName(), `@${scale}x.png`);
+      download(await pngBlob(scale), name);
+      exportSaid(fill(w().expSaved, { name }));
+    } catch {
+      exportSaid(w().expFailed);
+    }
+  });
+}
+$('exp-pdf').addEventListener('click', () => {
+  const m = currentSvgMarkup();
+  if (!m) return;
+  const mm = parseSI(expWidthEl.value);
+  if (!(mm >= 20 && mm <= 1000)) {
+    expWidthEl.setAttribute('aria-invalid', 'true');
+    exportSaid(w().expBadWidth);
+    return;
+  }
+  expWidthEl.removeAttribute('aria-invalid');
+  const name = exportName(rawName(), '-pdf.svg');
+  download(new Blob([pdfSvgFile(m, mm)], { type: 'image/svg+xml' }), name);
+  exportSaid(fill(w().expSaved, { name }));
+});
+$('exp-copy').addEventListener('click', async () => {
+  if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+    exportSaid(w().expNoCopy);
+    return;
+  }
+  try {
+    // The promise goes straight into the item: Safari wants the write to start within the click.
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob(2) })]);
+    exportSaid(w().expCopied);
+  } catch (e) {
+    // Refused (no permission, page not focused) is not the same as unsupported.
+    exportSaid(e instanceof DOMException && e.name === 'NotAllowedError' ? w().expCopyDenied : w().expNoCopy);
+  }
+});
+$('exp-csv').addEventListener('click', () => {
+  if (!doc || !lastFigure || !lastLayout) return;
+  const [x0, x1] = lastLayout.xRange;
+  const r = visibleCsv(doc.data, lastFigure, x0, x1);
+  const name = exportName(rawName(), '.csv');
+  download(new Blob([r.text], { type: 'text/csv' }), name);
+  exportSaid(fill(w().expCsvSaved, { name, rows: r.rows, cols: r.columns }) + (r.rows > 1000 ? ` ${w().expCsvLong}` : ''));
+});
 
 /** −3 dB points and margins under a Bode plot. */
 function renderBode(f: FigureModel): void {
