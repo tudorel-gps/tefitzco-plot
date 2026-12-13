@@ -6,7 +6,10 @@
     <meta name="description" content="Free, open-source tool that turns LTspice simulation results (.raw files) into report-ready plots, entirely in your browser." />
     <meta name="color-scheme" content="light dark" />
     <title>Tefitzco Plot</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23234'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3EP%3C/text%3E%3C/svg%3E" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#223344" />
   </head>
   <body>
     <a class="skip" href="#content" data-i18n="skip">Skip to the content</a>
@@ -37,7 +40,8 @@
 
     <main id="content" tabindex="-1">
       <p class="role" data-i18n="role">Tefitzco Plot does one thing: it turns LTspice simulation results (.raw files) into clean plots for reports.</p>
-      <p class="status" data-i18n="status">In development.</p>
+      <p class="not-do" data-i18n="notDo">What it does not do: fits and regressions on measurements (that is Lab), calculations with units (that is Calc), filter design (that is Filters).</p>
+      <p class="status" data-i18n="status">Open a file and plot its signals.</p>
 
       <section class="open" id="drop-zone" aria-labelledby="drop-title">
         <h2 id="drop-title" data-i18n="dropTitle">Open an LTspice .raw file</h2>
@@ -190,11 +194,13 @@
 
       <section class="see-also" aria-labelledby="see-also-title">
         <h2 id="see-also-title" data-i18n="seeAlso">See also</h2>
-        <ul>
-          <li><a id="calc-link" href="https://calc.tefitzco.com" data-i18n="seeAlsoCalc">Tefitzco Calc: calculations with units</a></li>
-          <li><a id="lab-link" href="https://lab.tefitzco.com" data-i18n="seeAlsoLab">Lab data plotter: plots and fits of measurements</a></li>
-        </ul>
-        <p data-i18n="seeAlsoCsv">The tools exchange data as CSV files.</p>
+        <p data-i18n="chainIntro">The Tefitzco tools form a chain; each passes its data to the next as a CSV file:</p>
+        <ol class="chain">
+          <li><span data-i18n="chainFilters">Filters: design a filter (a separate project)</span></li>
+          <li aria-current="page"><strong data-i18n="chainPlot">Plot: present LTspice simulations</strong> <span class="chain-here" data-i18n="chainHere">(this tool)</span></li>
+          <li><a id="lab-link" href="https://lab.tefitzco.com" data-i18n="chainLab">Lab: analyse measurements (fits with uncertainties, graph paper)</a> <span class="chain-next" data-i18n="chainNext">next</span></li>
+          <li><a id="calc-link" href="https://calc.tefitzco.com" data-i18n="chainCalc">Calc: calculate with units, complex numbers and uncertainties</a></li>
+        </ol>
       </section>
     </main>
 

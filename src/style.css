@@ -92,7 +92,11 @@ main:focus { outline: none; }
 .status { color: var(--muted); max-width: 46rem; }
 .see-also { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--rule); max-width: 46rem; }
 .see-also h2 { font-size: 1rem; margin: 0 0 0.5rem; }
-.see-also ul { margin: 0 0 0.5rem; padding-left: 1.2rem; }
+.see-also ul, .see-also ol { margin: 0 0 0.5rem; padding-left: 1.4rem; }
+.see-also li { margin: 0.15rem 0; }
+.chain-here { color: var(--muted); font-size: 0.9rem; }
+.chain-next { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; border: 1px solid var(--rule); border-radius: 4px; padding: 0 0.3rem; margin-left: 0.3rem; }
+.not-do { color: var(--muted); max-width: 46rem; margin: 0.2rem 0 0.6rem; }
 .see-also p { color: var(--muted); font-size: 0.9rem; margin: 0; }
 
 .visually-hidden {

@@ -12,6 +12,23 @@ your browser: files never leave your computer. Planned address:
 > report and export it (SVG, PNG, SVG for PDF, clipboard, CSV).
 > See [NOTES.md](NOTES.md) for the plan.
 
+## Role in the ecosystem
+
+The Tefitzco tools form a chain. Each does one job and passes its data to the next as a CSV file in one shared format ([CSV-FORMAT.md](https://github.com/tudorel-gps/tefitzco-calc/blob/main/docs/CSV-FORMAT.md)):
+
+```
+filters → plot → lab → calc
+```
+
+- Filters: design a filter (a separate project, made by someone else).
+- **Tefitzco Plot**: present LTspice simulation results as report-ready plots. ← this tool
+- [Lab data plotter](https://lab.tefitzco.com): analyse measurements: fits with uncertainties, plots, a millimetre graph-paper guide.
+- [Tefitzco Calc](https://calc.tefitzco.com): calculate: formulas, units, complex numbers, uncertainties; plots only of functions and small tables.
+
+What Tefitzco Plot does **not** do: fits and regressions on measurements
+(use Lab), calculations with units (use Calc), filter design (Filters).
+Its CSV export ("CSV of the data in view") is the way into Lab and Calc.
+
 ## Usage
 
 1. Drop an LTspice `.raw` file anywhere on the page, or press **choose
@@ -106,6 +123,10 @@ It is a static site, so any static host works. On Cloudflare Pages
 5. Check the result: the page loads, a sample opens, and the response has
    the `Content-Security-Policy` header (browser developer tools → Network
    → the page → Headers).
+6. Offline: after the first visit the site works without a connection (a
+   service worker written by the build keeps its files). `/sw.js` is sent
+   with `Cache-Control: no-cache` (public/_headers), so a new deploy is
+   picked up on the next visit.
 
 `public/_headers` sets security headers (including a Content Security
 Policy) that Cloudflare Pages applies; other hosts ignore the file. The
